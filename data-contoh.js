@@ -304,32 +304,71 @@
   const tambahLibur = (f) => { if (libur.some((l) => l.tanggal === f.tanggal)) gagal('Data ini sudah ada.'); libur.push(f); libur.sort((a, b) => a.tanggal < b.tanggal ? -1 : 1); catat(`Hari libur ${f.nama}`, null, 'ditambahkan'); };
   const hapusLibur = (t) => { const i = libur.findIndex((l) => l.tanggal === t); catat(`Hari libur ${libur[i].nama}`, null, 'dihapus'); libur.splice(i, 1); };
   const simpanAturan = (isi) => { for (const [k, v] of Object.entries(isi)) { const a = aturan.find((x) => x.kunci === k); catat(a.nama, String(a.nilai), String(v)); a.nilai = v; } };
-  const tambahPengumuman = (f) => { pengumuman.unshift({ id: Date.now(), ...f, tanggal: HARI_INI, dibaca: 0 }); };
-  const kembalikanAset = (i) => { const a = aset[i]; catat(`Aset ${a.kode}`, orang(a.k).nama, 'di kantor'); a.k = null; a.sejak = null; return a.nama; };
+  const PENGUMUMAN = { // sama bentuknya dengan data_pendukung di database
+    get untuk() { return departemen.find((d) => String(d.id) === String(this.departemen))?.nama ?? 'Semua karyawan'; }, get tayang() { return !this.ditarik && (!this.sampai || HARI_INI <= this.sampai); },
+    get untukSaya() { return !this.departemen || orang(sayaId).departemen === this.untuk; }, get sudah() { return this.pembaca.includes(sayaId); },
+  };
+  const buatPengumuman = (o) => Object.defineProperties({ id: ++nomor, tanggal: HARI_INI, sampai: null, departemen: null, lampiran: null, ditarik: false, pembaca: [], ...o }, Object.getOwnPropertyDescriptors(PENGUMUMAN));
+  const simpanPengumuman = (id, f) => {
+    let p = pengumuman.find((x) => x.id === id); const isi = { judul: f.judul, isi: f.isi, departemen: f.departemen || null, sampai: f.sampai || null };
+    if (p) Object.assign(p, isi, { ditarik: false }, f.lepas ? { lampiran: null } : {}); else { p = buatPengumuman(isi); pengumuman.unshift(p); karyawan.filter((k) => k.aktif && k.id !== sayaId && (!p.departemen || k.departemen === p.untuk)).forEach((k) => beriTahu(k.id, 'Pengumuman baru', p.judul, 'saya')); }
+    catat(`Pengumuman ${p.judul}`, null, id ? 'diubah' : 'diterbitkan');
+  };
+  const tarikPengumuman = (id) => { const p = pengumuman.find((x) => x.id === id); p.ditarik = true; p.sampai = HARI_INI; catat(`Pengumuman ${p.judul}`, null, 'ditarik'); };
+  const bacaPengumuman = async (id) => { const p = pengumuman.find((x) => x.id === id); if (!p.sudah) p.pembaca.push(sayaId); };
+  const simpanAset = (id, f) => {
+    if (aset.some((a) => a.kode.toLowerCase() === f.kode.trim().toLowerCase() && a.id !== id)) gagal(`Kode ${f.kode.trim()} sudah dipakai aset lain.`);
+    const isi = { kode: f.kode.trim(), nama: f.nama.trim(), seri: f.nomor_seri.trim() || null, kondisi: f.kondisi, catatan: f.catatan.trim() || null }, a = aset.find((x) => x.id === id);
+    if (a) Object.assign(a, isi); else aset.push({ id: ++nomor, ...isi, k: null, sejak: null, riwayat: [] }); catat(`Aset ${isi.nama} (${isi.kode})`, null, a ? 'diubah' : 'ditambahkan');
+  };
+  const serahkanAset = (id, f) => { const a = aset.find((x) => x.id === id); a.k = f.k; a.sejak = f.mulai; a.riwayat.unshift({ k: f.k, mulai: f.mulai, selesai: null, catatan: f.catatan.trim() }); catat(`Aset ${a.nama} (${a.kode})`, null, `diserahkan ke ${orang(f.k).nama}`); beriTahu(f.k, 'Aset diserahkan ke Anda', `${a.nama} (${a.kode})`, 'profil'); };
+  const kembalikanAset = (id, f) => { const a = aset.find((x) => x.id === id), r = a.riwayat[0]; catat(`Aset ${a.nama} (${a.kode})`, null, `dikembalikan ${orang(a.k).nama}`); r.selesai = f.selesai; if (f.catatan.trim()) r.catatan = [r.catatan, 'Saat kembali: ' + f.catatan.trim()].filter(Boolean).join('. '); a.k = null; a.sejak = null; a.kondisi = f.kondisi; };
+
+  // Sama dengan impor_absen_satu di database
+  const imporAbsenSatu = (b, sudah) => {
+    const cocok = b.nip ? karyawan.filter((k) => k.nip.toLowerCase() === b.nip.toLowerCase()) : karyawan.filter((k) => k.nama.toLowerCase() === b.nama.toLowerCase()), k = cocok[0];
+    if (!b.nip && !b.nama) gagal('NIP dan nama kosong.'); if (!k) gagal(b.nip ? `NIP ${b.nip} tidak ditemukan.` : `Karyawan bernama ${b.nama} tidak ditemukan. Isi NIP-nya.`); if (cocok.length > 1) gagal(`Ada ${cocok.length} karyawan bernama ${b.nama}. Isi NIP-nya.`);
+    if (k.id === sayaId && k.peran !== 'super_admin') gagal('Absen Anda sendiri hanya bisa diimpor Super Admin.');
+    if (!/^\d{4}-\d\d-\d\d$/.test(b.tanggal) || isNaN(Date.parse(b.tanggal))) gagal(b.tanggal ? `Tanggal "${b.tanggal}" tidak dikenali. Pakai bentuk 31/12/2026.` : 'Tanggal kosong.');
+    if (!b.masuk) gagal('Jam Masuk kosong.'); for (const [n, j] of [['Masuk', b.masuk], ['Pulang', b.pulang]]) if (j && !/^([01]\d|2[0-3]):[0-5]\d$/.test(j)) gagal(`Jam ${n} "${j}" tidak dikenali. Pakai bentuk 08:00.`);
+    if (b.pulang && b.pulang <= b.masuk) gagal('Jam Pulang harus setelah Jam Masuk.'); if (b.tanggal > HARI_INI || (b.tanggal === HARI_INI && (b.pulang || b.masuk) > jam)) gagal('Waktunya belum tiba.');
+    if (b.tanggal < k.masuk) gagal(`Tanggal ini sebelum ${k.nama} bergabung.`); if (periode.some((p) => p.status === 'dikunci' && p.mulai <= b.tanggal && b.tanggal <= p.selesai)) gagal('Periode untuk tanggal ini sudah dikunci.');
+    const n = kunci(k.id, b.tanggal), a = absensi.get(n), izinnya = izinPada(k.id, b.tanggal); if (sudah.has(n)) gagal('Orang dan tanggal ini muncul lebih dari sekali di berkas.'); sudah.add(n);
+    if (!a && izinnya && !izinnya.setengah && jadwal(b.tanggal)) gagal(`Tanggal ini tercatat ${jenisIzin[izinnya.jenis].nama.toLowerCase()}. Bila tetap masuk kerja, izinnya harus dibatalkan dulu.`);
+    const h = { nip: k.nip, nama: k.nama, tanggal: b.tanggal, masuk: b.masuk, pulang: b.pulang || null, telat: terlambat(b.tanggal, b.masuk, k.id) };
+    if (a && a.masuk === b.masuk && (!b.pulang || a.pulang === b.pulang)) return { ...h, hasil: 'sama' };
+    if (a && a.sumber !== 'impor') gagal(`Sudah ada absen ${a.sumber === 'koreksi' ? 'hasil koreksi' : 'dari aplikasi'} pukul ${[a.masuk, a.pulang].filter(Boolean).join(' sampai ').replaceAll(':', '.')}. Ubah lewat koreksi absen, bukan impor.`);
+    return { ...h, k: k.id, hasil: a ? 'berubah' : 'baru', ...(a ? { lama: [a.masuk, a.pulang].filter(Boolean).join('–'), pulang: b.pulang || a.pulang } : {}) };
+  };
+  const imporAbsensi = (baris, uji) => {
+    const sudah = new Set(), hasil = baris.map((b, i) => { try { return { baris: i + 1, ...imporAbsenSatu(b, sudah) }; } catch (e) { return { baris: i + 1, nip: b.nip, nama: b.nama, tanggal: b.tanggal, hasil: 'gagal', pesan: e.message }; } });
+    if (!uji) { const simpan = hasil.filter((h) => h.k); simpan.forEach((h) => simpanAbsen(h.k, h.tanggal, h.masuk, h.pulang, { sumber: 'impor', jarak: null })); if (simpan.length) catat('Impor absensi', null, `${simpan.length} absen`); }
+    return hasil;
+  };
+  const hapusAbsenImpor = (k, t) => { absensi.delete(kunci(k, t)); catat(`Absen ${orang(k).nama}`, null, `${t}: dihapus`); };
 
   // ── Lain-lain ──
+  const idDep = (n) => departemen.find((d) => d.nama === n).id;
   const pengumuman = [
-    { id: 1, judul: 'Stok opname akhir tahun', isi: 'Stok opname gudang dilakukan Sabtu, 19 Desember. Tim Operations masuk pukul 07.00 dan absen seperti biasa di titik Gudang.', untuk: 'Operations', tanggal: '2026-12-14', dibaca: 5 },
-    { id: 2, judul: 'Libur Natal dan penutupan periode', isi: 'Kantor libur Jumat, 25 Desember. Koreksi absen dan lembur periode Desember paling lambat diajukan Kamis, 24 Desember.', untuk: 'Semua karyawan', tanggal: '2026-12-10', dibaca: 22 },
-    { id: 3, judul: 'Kajian rutin pekan kedua', isi: 'Kajian rutin diadakan Jumat setelah salat Jumat di musala kantor pusat. Karyawan remote dapat mengikuti lewat tautan yang dibagikan di grup.', untuk: 'Semua karyawan', tanggal: '2026-12-08', dibaca: 25 },
-  ];
+    ['Stok opname akhir tahun', 'Stok opname gudang dilakukan Sabtu, 19 Desember. Tim Operations masuk pukul 07.00 dan absen seperti biasa di titik Gudang.', 'Operations', '2026-12-14', '2026-12-19', 5],
+    ['Libur Natal dan penutupan periode', 'Kantor libur Jumat, 25 Desember. Koreksi absen dan lembur periode Desember paling lambat diajukan Kamis, 24 Desember.', null, '2026-12-10', '2026-12-25', 21],
+    ['Kajian rutin pekan kedua', 'Kajian rutin diadakan Jumat setelah salat Jumat di musala kantor pusat. Karyawan remote dapat mengikuti lewat tautan yang dibagikan di grup.', null, '2026-12-08', '2026-12-11', 23],
+  ].map(([judul, isi, dep, tanggal, sampai, dibaca]) => buatPengumuman({ judul, isi, tanggal, sampai, departemen: dep && idDep(dep), pembaca: karyawan.filter((k) => k.aktif && k.id !== 3 && (!dep || k.departemen === dep)).slice(0, dibaca).map((k) => k.id) }));
   const aset = [
-    { kode: 'LPT-004', nama: 'Laptop 14 inci', kondisi: 'baik', k: 5, sejak: '2024-02-12' }, { kode: 'LPT-007', nama: 'Laptop 15 inci', kondisi: 'baik', k: 14, sejak: '2025-01-20' },
-    { kode: 'KMR-001', nama: 'Kamera mirrorless', kondisi: 'baik', k: 7, sejak: '2024-06-10' }, { kode: 'MTR-002', nama: 'Motor operasional', kondisi: 'baik', k: 12, sejak: '2025-01-06' },
-    { kode: 'LPT-002', nama: 'Laptop 14 inci', kondisi: 'rusak', k: null, sejak: null }, { kode: 'TBL-001', nama: 'Tablet kasir', kondisi: 'baik', k: 20, sejak: '2025-08-04' },
-  ];
+    ['LPT-004', 'Laptop 14 inci', 'baik', 5, '2024-02-12'], ['LPT-007', 'Laptop 15 inci', 'baik', 14, '2025-01-20'], ['KMR-001', 'Kamera mirrorless', 'baik', 7, '2024-06-10'],
+    ['MTR-002', 'Motor operasional', 'baik', 3, '2025-01-06'], ['LPT-002', 'Laptop 14 inci', 'rusak', null, null], ['TBL-001', 'Tablet kasir', 'baik', 20, '2025-08-04'],
+  ].map(([kode, nama, kondisi, k, sejak]) => ({ id: ++nomor, kode, nama, seri: null, kondisi, catatan: null, k, sejak, riwayat: k ? [{ k, mulai: sejak, selesai: null, catatan: '' }] : [{ k: 9, mulai: '2023-03-01', selesai: '2026-10-30', catatan: 'Saat kembali: Engsel layar patah' }] }));
   log.push(
     { waktu: '2026-12-15 13:40', oleh: 2, teks: 'Izin Utari Handayani', lama: 'menunggu', baru: 'disetujui' },
-    { waktu: '2026-12-11 09:05', oleh: 1, teks: 'Gaji pokok Teguh Santoso', lama: 'Rp2.900.000', baru: 'Rp3.000.000', rahasia: true },
     { waktu: '2026-12-08 10:12', oleh: 2, teks: 'Radius Gudang', lama: '100 m', baru: '150 m' },
     { waktu: '2026-12-07 08:20', oleh: 2, teks: 'Karyawan baru Yudha Permana', lama: null, baru: 'AG-025' },
     { waktu: '2026-11-26 09:30', oleh: 1, teks: 'Periode November 2026', lama: 'berjalan', baru: 'dikunci' },
   );
-  beriTahu(3, 'Slip gaji tersedia', 'Slip gaji periode November 2026 sudah bisa dilihat.', 'slip');
+  beriTahu(3, 'Pengumuman baru', 'Stok opname akhir tahun', 'saya');
 
   window.Data = {
-    contoh: true, fitur: () => true, mulai: async () => true, masuk: async () => true, keluar: async () => {}, get sayaId() { return sayaId; }, set sayaId(v) { sayaId = v; }, get rekan() { return karyawan.filter((k) => k.aktif); }, get posisi() { return [...new Set(karyawan.map((k) => k.posisi).filter(Boolean))].sort(); },
-    departemen, jabatan, versiJadwal, simpanKaryawan, imporKaryawan, aktifkan, buatAkun, simpanProfil, gantiSandi, simpanDepartemen, simpanJabatan, simpanLokasi, simpanJadwal, tambahLibur, hapusLibur, simpanAturan, tambahPengumuman, kembalikanAset,
+    contoh: true, fitur: (n) => !['gaji', 'slip'].includes(n), /* gaji belum dipakai */ mulai: async () => true, masuk: async () => true, keluar: async () => {}, get sayaId() { return sayaId; }, set sayaId(v) { sayaId = v; }, get rekan() { return karyawan.filter((k) => k.aktif); }, get posisi() { return [...new Set(karyawan.map((k) => k.posisi).filter(Boolean))].sort(); },
+    departemen, jabatan, versiJadwal, simpanKaryawan, imporKaryawan, aktifkan, buatAkun, simpanProfil, gantiSandi, simpanDepartemen, simpanJabatan, simpanLokasi, simpanJadwal, tambahLibur, hapusLibur, simpanAturan, simpanPengumuman, tarikPengumuman, bacaPengumuman, simpanAset, serahkanAset, kembalikanAset, imporAbsensi, hapusAbsenImpor,
     HARI_INI, get jam() { return jam; }, set jam(v) { jam = v; }, tambah, hariKe, rentang, menit, periode, libur, lokasi, jenisIzin, aturan, atur, KOMPONEN,
     karyawan, orang, mutasi, saldo, dapatCuti, jadwal, hariKerja, izin, koreksi, lembur, absensi, kunci, kode, rekap, gaji, tunggu, tinjau, cekTelat,
     bacaNotifikasi: () => notifikasi.forEach((n) => { if (n.k === sayaId) n.dibaca = true; }), cekIzin, ajukanIzin, batalkanIzin, ajukanLembur, batalkanLembur, sesuaikanCuti, masaKerja: 12, surat: async () => null, ajukanKoreksi, putuskan, absen, foto: async () => null, fotoWajib: true, gpsMaks: 150, tandaiDitinjau, ubahPeran, nonaktifkan, pengumuman, aset, log, notifikasi,

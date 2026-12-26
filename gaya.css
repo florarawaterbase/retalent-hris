@@ -151,6 +151,7 @@ tfoot td { font-weight: 600; border-top: 1px solid var(--garis-kuat); border-bot
 .cap.tunggu { background: var(--oranye-lembut); color: var(--oranye-teks); }
 .cap.ya { background: var(--hijau-lembut); color: var(--hijau); }
 .cap.tidak { background: var(--merah-lembut); color: var(--merah); }
+.cap.baru { background: var(--biru-lembut); color: var(--biru); padding-left: 9px; }
 
 /* ── Hadir hari ini ── */
 .pita { display: flex; gap: 2px; height: 10px; margin-bottom: 16px; }

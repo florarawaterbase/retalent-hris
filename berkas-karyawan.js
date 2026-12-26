@@ -1,4 +1,4 @@
-// Ekspor dan impor karyawan lewat Excel. Aturan pembaruannya ada di database (fungsi impor_karyawan).
+// Ekspor dan impor lewat Excel: data karyawan dan absensi. Aturannya ada di database (fungsi impor_karyawan dan impor_absensi).
 (() => {
   'use strict';
   const KOLOM = [ // judul di Excel, nama di database, lebar kolom, tambahan
@@ -51,13 +51,18 @@
     let m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t); if (m) return iso(m[3], m[2], m[1]);
     m = /^(\d{1,2})[ -]([a-z]{3})[a-z]*[ -](\d{4})$/i.exec(t); const b = m && BULAN.indexOf(INGGRIS[m[2].toLowerCase()] ?? m[2].toLowerCase()); return m && b >= 0 ? iso(m[3], b + 1, m[1]) : t;
   };
-  // Berkas → { baris: [{ nip, nama, … }], nomor: [nomor baris di Excel], abaikan: [judul kolom yang tidak dikenal] }
-  const baca = async (berkas) => {
+  // Berkas Excel atau CSV → { tabel: [[sel]], geser }
+  const bacaTabel = async (berkas) => {
     if (!berkas?.size) throw new Error('Pilih berkasnya dulu.');
     const data = await berkas.arrayBuffer(), tanda = [...new Uint8Array(data, 0, Math.min(4, data.byteLength))].map((b) => b.toString(16).padStart(2, '0')).join(''); let tabel, geser = 0;
     if (tanda === '504b0304') { try { ({ baris: tabel, geser } = await window.Excel.baca(data)); } catch (e) { console.error(e); throw new Error('Berkas Excel ini tidak bisa dibaca. Simpan ulang sebagai .xlsx, lalu coba lagi.'); } }
     else if (tanda === 'd0cf11e0') throw new Error('Berkas ini berformat .xls lama atau dikunci kata sandi. Simpan ulang sebagai .xlsx tanpa kata sandi.');
     else { let teks = new TextDecoder().decode(data); if (teks.includes('\ufffd')) teks = new TextDecoder('windows-1252').decode(data); tabel = bacaCsv(teks); }
+    return { tabel, geser };
+  };
+  // Berkas → { baris: [{ nip, nama, … }], nomor: [nomor baris di Excel], abaikan: [judul kolom yang tidak dikenal] }
+  const baca = async (berkas) => {
+    const { tabel, geser } = await bacaTabel(berkas);
     const judul = Array.from(tabel[0] ?? [], (j) => rapi(j ?? '')), letak = KOLOM.map((c) => judul.indexOf(rapi(c.judul)));
     if (letak[0] < 0 && letak[1] < 0) throw new Error('Kolom NIP dan Nama tidak ditemukan di baris pertama. Pakai berkas hasil ekspor atau format kosong.');
     const nilai = (v, c) => {
@@ -69,5 +74,47 @@
     if (!hasil.baris.length) throw new Error('Berkas ini belum berisi karyawan.');
     return hasil;
   };
-  window.Berkas = { KOLOM, isi, ekspor, baca };
+
+  // ── Absensi ──
+  const KOLOM_ABSEN = [ // judul di format ReTalent, nama di database, lebar, judul lain yang biasa dipakai mesin absen
+    ['NIP', 'nip', 12, []], ['Nama', 'nama', 28, ['namakaryawan', 'namapegawai']], ['Tanggal', 'tanggal', 14, ['tgl', 'date']],
+    ['Jam Masuk', 'masuk', 12, ['masuk', 'scanmasuk', 'datang', 'checkin']], ['Jam Pulang', 'pulang', 12, ['pulang', 'keluar', 'jamkeluar', 'scanpulang', 'scankeluar', 'checkout']],
+  ].map(([judul, kunci, lebar, lain]) => ({ judul, kunci, lebar, nama: [rapi(judul), ...lain] }));
+  const PETUNJUK_ABSEN = [
+    'Satu baris adalah satu orang pada satu tanggal. Isi Jam Masuk dan Jam Pulang, misalnya 08:05 dan 16:10.',
+    'Baris yang jamnya dikosongkan tidak dihitung, jadi tidak perlu dihapus.',
+    'Karyawan dikenali dari NIP. Bila kolom NIP kosong, dicari nama yang sama persis.',
+    'Keterlambatan dihitung ReTalent dari jam kerja. Tidak perlu diisi.',
+    'Absen yang sudah masuk lewat aplikasi tidak ditimpa. Perbaiki lewat koreksi absen.',
+    'Salah isi? Perbaiki di berkas ini lalu impor lagi. Hasil impor sebelumnya ikut diperbaiki.',
+    'Setelah berkas dipilih, ReTalent menampilkan hasilnya lebih dulu. Tidak ada yang tersimpan sebelum tombol Simpan ditekan.',
+  ];
+  const formatAbsen = (baris) => window.Excel.tulis([
+    { nama: 'Absensi', kolom: KOLOM_ABSEN.map((c) => ({ judul: c.judul, lebar: c.lebar, tanggal: c.kunci === 'tanggal' })), baris },
+    { nama: 'Petunjuk', bungkus: true, kolom: [{ judul: 'Cara memakai berkas ini', lebar: 100 }], baris: PETUNJUK_ABSEN.map((p) => [p]) },
+  ]);
+  // Jam di Excel bisa berupa pecahan hari, angka 8,15, atau teks "8.15" dan "08:15:20" → 08:15
+  const jamIso = (v) => {
+    const dua = (n) => String(n).padStart(2, '0');
+    if (typeof v === 'number') { if (v >= 1 && v < 24) { const [j, m] = v.toFixed(2).split('.'); return `${dua(j)}:${m}`; } const n = Math.floor((v % 1) * 1440 + 1e-6); return `${dua(Math.floor(n / 60))}:${dua(n % 60)}`; }
+    const t = String(v ?? '').trim(); if (/^[-–—]*$/.test(t)) return '';
+    const m = /^(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*(am|pm)?$/i.exec(t); if (!m) return t;
+    return `${dua(m[3] ? +m[1] % 12 + (/pm/i.test(m[3]) ? 12 : 0) : m[1])}:${m[2]}`;
+  };
+  // Berkas → { baris: [{ nip, nama, tanggal, masuk, pulang }], nomor, kosong: jumlah baris tanpa jam, abaikan }
+  const bacaAbsen = async (berkas) => {
+    const { tabel, geser } = await bacaTabel(berkas), cari = (b, c) => b.findIndex((j) => c.nama.includes(rapi(j ?? '')));
+    const awal = tabel.slice(0, 15).findIndex((b) => { const l = KOLOM_ABSEN.map((c) => cari(Array.from(b), c)); return (l[0] >= 0 || l[1] >= 0) && l[2] >= 0 && l[3] >= 0; }); // mesin absen sering menaruh judul laporan di atasnya
+    if (awal < 0) throw new Error('Kolom NIP atau Nama, Tanggal, dan Jam Masuk tidak ditemukan. Pakai format yang bisa diunduh di atas.');
+    const kepala = Array.from(tabel[awal], (j) => String(j ?? '').trim()), letak = KOLOM_ABSEN.map((c) => cari(kepala, c)), hasil = { baris: [], nomor: [], kosong: 0, abaikan: kepala.filter((j, i) => j && !letak.includes(i)) };
+    tabel.slice(awal + 1).forEach((b, i) => {
+      if (!b.some((v) => String(v ?? '').trim())) return;
+      const [nip, nama, tgl, masuk, pulang] = letak.map((n) => n < 0 ? '' : b[n]), o = { nip: String(nip ?? '').trim(), nama: String(nama ?? '').trim(), tanggal: typeof tgl === 'number' ? window.Excel.tanggal(tgl + geser) : tanggalIso(String(tgl ?? '').trim()), masuk: jamIso(masuk), pulang: jamIso(pulang) };
+      if (!o.masuk && !o.pulang) { hasil.kosong++; return; }
+      hasil.nomor.push(awal + i + 2); hasil.baris.push(o);
+    });
+    if (!hasil.baris.length) throw new Error(hasil.kosong ? 'Belum ada jam yang diisi di berkas ini.' : 'Berkas ini belum berisi absensi.');
+    return hasil;
+  };
+  window.Berkas = { KOLOM, isi, ekspor, baca, formatAbsen, bacaAbsen };
 })();

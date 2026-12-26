@@ -4,7 +4,7 @@
   'use strict';
   const { alamat, kunciPublik } = window.KONFIGURASI;
   const sb = window.supabase.createClient(alamat, kunciPublik);
-  const FITUR = new Set(['karyawan', 'log', 'pengaturan', 'profil', 'rekan', 'akun', 'ringkasan', 'kehadiran', 'saya', 'riwayat', 'notifikasi', 'izin', 'cuti', 'lembur']); // Tahap 1 sampai 3
+  const FITUR = new Set(['karyawan', 'log', 'pengaturan', 'profil', 'rekan', 'akun', 'ringkasan', 'kehadiran', 'saya', 'riwayat', 'notifikasi', 'izin', 'cuti', 'lembur', 'pengumuman', 'aset']); // gaji dan slip belum dipakai
 
   const PESAN = [
     [/Invalid login credentials/i, 'Email atau kata sandi salah.'], [/Failed to fetch|NetworkError|Load failed/i, 'Tidak bisa terhubung. Periksa koneksi internet Anda.'],
@@ -30,17 +30,21 @@
     cuti_jatah_hari: ['Jatah cuti tahunan', 'hari'], cuti_masa_kerja_bulan: ['Masa kerja sebelum dapat jatah cuti', 'bulan', true], lembur_tarif_per_jam: ['Tarif lembur per jam (0 = rumus 1/173 upah)', 'rupiah', true],
     gps_akurasi_maks_m: ['Batas akurasi GPS sebelum perlu alasan', 'meter'], foto_absen_wajib: ['Foto wajib di setiap absen', '', false, 'pilihan'], absen_mulai: ['Absen mulai dipakai', '', false, 'tanggal'],
   };
-  const TABEL = { karyawan: 'Data', departemen: 'Departemen', jabatan: 'Jabatan', lokasi: 'Lokasi', pengaturan: 'Aturan', hari_libur: 'Hari libur', jadwal_hari: 'Jam kerja', karyawan_jadwal: 'Jadwal', periode: 'Periode', absensi: 'Absen', koreksi_absensi: 'Koreksi absen', pengajuan_izin: 'Izin', lembur: 'Lembur', cuti_mutasi: 'Saldo cuti', komponen_gaji: 'Komponen gaji', karyawan_komponen: 'Komponen gaji' };
-  const KOLOM = { nama: 'nama', nip: 'NIP', email: 'email', hp: 'HP', alamat: 'alamat', pendidikan: 'pendidikan', peran: 'peran', aktif: 'aktif', ikatan: 'status kerja', mode_kerja: 'tempat kerja', tgl_masuk: 'tanggal bergabung', tgl_akhir_kontrak: 'akhir kontrak', tgl_keluar: 'tanggal keluar', alasan_keluar: 'alasan keluar', radius_m: 'radius', lat: 'garis lintang', lng: 'garis bujur', nilai: 'nilai', tanggal: 'tanggal', berlaku_mulai: 'berlaku mulai', jam_masuk: 'jam masuk', jam_pulang: 'jam pulang', toleransi_menit: 'toleransi', departemen_id: 'departemen', jabatan_id: 'jabatan', posisi_id: 'pekerjaan', lokasi_id: 'lokasi', atasan_id: 'atasan' };
+  const TABEL = { karyawan: 'Data', departemen: 'Departemen', jabatan: 'Jabatan', lokasi: 'Lokasi', pengaturan: 'Aturan', hari_libur: 'Hari libur', jadwal_hari: 'Jam kerja', karyawan_jadwal: 'Jadwal', periode: 'Periode', absensi: 'Absen', koreksi_absensi: 'Koreksi absen', pengajuan_izin: 'Izin', lembur: 'Lembur', cuti_mutasi: 'Saldo cuti', pengumuman: 'Pengumuman', aset: 'Aset', aset_pinjam: 'Aset', komponen_gaji: 'Komponen gaji', karyawan_komponen: 'Komponen gaji' };
+  const KOLOM = { nama: 'nama', nip: 'NIP', email: 'email', hp: 'HP', alamat: 'alamat', pendidikan: 'pendidikan', peran: 'peran', aktif: 'aktif', ikatan: 'status kerja', mode_kerja: 'tempat kerja', tgl_masuk: 'tanggal bergabung', tgl_akhir_kontrak: 'akhir kontrak', tgl_keluar: 'tanggal keluar', alasan_keluar: 'alasan keluar', radius_m: 'radius', lat: 'garis lintang', lng: 'garis bujur', nilai: 'nilai', tanggal: 'tanggal', berlaku_mulai: 'berlaku mulai', jam_masuk: 'jam masuk', jam_pulang: 'jam pulang', toleransi_menit: 'toleransi', departemen_id: 'departemen', jabatan_id: 'jabatan', posisi_id: 'pekerjaan', lokasi_id: 'lokasi', atasan_id: 'atasan', kode: 'kode', nomor_seri: 'nomor seri', kondisi: 'kondisi', catatan: 'catatan' };
 
   const STATUS = { menunggu_hr: 'menunggu', menunggu_atasan: 'menunggu atasan' };
   // Baris log → "Data Raka Setiawan", nilai lama, nilai baru
   const bacaLog = (l, nama) => {
-    const isi = l.baru ?? l.lama ?? {}, siapa = ['karyawan', 'karyawan_jadwal', 'absensi', 'koreksi_absensi', 'pengajuan_izin', 'lembur', 'cuti_mutasi'].includes(l.tabel) ? nama.get(isi.karyawan_id ?? l.baris) ?? isi.nama : isi.nama ?? (l.tabel === 'pengaturan' ? ATURAN[l.baris]?.[0] : null);
+    const isi = l.baru ?? l.lama ?? {}, siapa = ['karyawan', 'karyawan_jadwal', 'absensi', 'koreksi_absensi', 'pengajuan_izin', 'lembur', 'cuti_mutasi'].includes(l.tabel) ? nama.get(isi.karyawan_id ?? l.baris) ?? isi.nama
+      : l.tabel === 'pengumuman' ? isi.judul ?? D.pengumuman.find((p) => p.id === l.baris)?.judul : l.tabel.startsWith('aset') ? namaAset(isi.aset_id ?? l.baris) ?? isi.nama : isi.nama ?? (l.tabel === 'pengaturan' ? ATURAN[l.baris]?.[0] : null);
     const nilai = (k, v) => v === null || v === undefined ? 'kosong' : typeof v === 'boolean' ? (v ? 'ya' : 'tidak') : k.endsWith('_id') ? D.kamus[k]?.get(v) ?? '' : String(v);
     let lama = null, baru;
-    if (l.tabel === 'absensi' && isi.perlu_tinjau === false && l.lama?.perlu_tinjau && !isi.sumber) { lama = 'perlu ditinjau'; baru = 'diterima'; }
-    else if (l.tabel === 'absensi') baru = isi.sumber === 'impor' ? 'diimpor' : 'dikoreksi';
+    if (l.tabel === 'absensi' && isi.perlu_tinjau === false && l.lama?.perlu_tinjau && !l.lama.sumber) { lama = 'perlu ditinjau'; baru = 'diterima'; }
+    else if (l.tabel === 'absensi' && l.baris === 'impor') return { waktu: waktuWib(l.waktu), oleh: l.oleh, teks: 'Impor absensi', lama, baru: `${isi.jumlah} absen, ${isi.mulai === isi.selesai ? hari(isi.mulai) : `${hari(isi.mulai)} sampai ${hari(isi.selesai)}`}` };
+    else if (l.tabel === 'absensi') baru = `${hari(isi.tanggal)}: ${l.aksi === 'DELETE' ? 'dihapus' : isi.sumber === 'impor' ? 'diperbaiki lewat impor' : 'dikoreksi'}`;
+    else if (l.tabel === 'pengumuman') baru = l.aksi === 'INSERT' ? 'diterbitkan' : Object.keys(isi).join() === 'tayang_sampai' && isi.tayang_sampai && new Date(isi.tayang_sampai) <= new Date(l.waktu) ? 'ditarik' : 'diubah';
+    else if (l.tabel === 'aset_pinjam') baru = `${l.aksi === 'INSERT' ? 'diserahkan ke' : 'dikembalikan'} ${nama.get(isi.karyawan_id) ?? ''}`.trim();
     else if (['koreksi_absensi', 'pengajuan_izin', 'lembur'].includes(l.tabel)) {
       lama = STATUS[l.lama?.status] ?? l.lama?.status ?? null; baru = l.aksi === 'INSERT' ? 'diajukan' : STATUS[isi.status] ?? isi.status;
       if (l.tabel === 'pengajuan_izin') return { waktu: waktuWib(l.waktu), oleh: l.oleh, teks: `${D.jenisIzin[isi.jenis]?.nama ?? 'Izin'} ${siapa ?? ''}`.trim(), lama, baru };
@@ -59,6 +63,8 @@
     }
     return { waktu: waktuWib(l.waktu), oleh: l.oleh, teks: `${TABEL[l.tabel] ?? l.tabel} ${siapa ?? ''}`.trim(), lama, baru };
   };
+  const namaAset = (id) => { const a = D.aset.find((x) => x.id === id); return a && `${a.nama} (${a.kode})`; };
+  const hari = (t) => new Date(t + 'T12:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
   const kapital = (s) => s[0].toUpperCase() + s.slice(1);
 
   // ── Absen: dimuat per periode, lalu ditukar sekaligus agar layar tidak pernah kosong di tengah jalan ──
@@ -85,7 +91,7 @@
 
   const muat = async () => {
     const semua = async (t, urut, ubah = (q) => q) => periksa(await ubah(sb.from(t).select('*')).order(urut));
-    const [aju, jns, per, notif, kar, dep, jab, pos, lok, jh, lib, atur] = await Promise.all([rpc('data_pengajuan'), semua('jenis_izin', 'kode'), semua('periode', 'mulai'), semua('notifikasi', 'id', (q) => q.is('dibaca', null)), semua('karyawan', 'nama'), semua('departemen', 'nama'), semua('jabatan', 'urutan'), semua('posisi', 'nama'), semua('lokasi', 'id'), semua('jadwal_hari', 'berlaku_mulai'), semua('hari_libur', 'tanggal'), semua('pengaturan', 'kunci')]);
+    const [aju, duk, jns, per, notif, kar, dep, jab, pos, lok, jh, lib, atur] = await Promise.all([rpc('data_pengajuan'), rpc('data_pendukung'), semua('jenis_izin', 'kode'), semua('periode', 'mulai'), semua('notifikasi', 'id', (q) => q.is('dibaca', null)), semua('karyawan', 'nama'), semua('departemen', 'nama'), semua('jabatan', 'urutan'), semua('posisi', 'nama'), semua('lokasi', 'id'), semua('jadwal_hari', 'berlaku_mulai'), semua('hari_libur', 'tanggal'), semua('pengaturan', 'kunci')]);
     const nama = (d) => new Map(d.map((x) => [x.id, x.nama]));
     const nd = nama(dep), nj = nama(jab), np = nama(pos);
     D.kamus = { departemen_id: nd, jabatan_id: nj, posisi_id: np, lokasi_id: nama(lok), atasan_id: nama(kar) };
@@ -95,6 +101,7 @@
     D.notifikasi = notif.reverse().map((n) => ({ k: n.karyawan_id, judul: n.judul, isi: n.isi, tautan: n.tautan ?? '', dibaca: false }));
     D.jenisIzin = Object.fromEntries(jns.map((j) => [j.kode, { nama: j.nama, huruf: j.huruf, saldo: j.potong_saldo, gaji: j.potong_gaji, lampiran: j.wajib_lampiran, mundur: j.maks_mundur_hari, aktif: j.aktif }]));
     D.izin = (aju?.izin ?? []).map((p) => ({ ...p, jns: 'izin' })); D.lembur = (aju?.lembur ?? []).map((p) => ({ ...p, jns: 'lembur' })); D.mutasi = aju?.mutasi ?? []; D.masaKerja = aju?.masa_kerja ?? 12;
+    D.pengumuman = (duk?.pengumuman ?? []).map((p) => ({ ...p, untuk: p.departemen ? nd.get(p.departemen) ?? 'Departemen lain' : 'Semua karyawan', pembaca: p.pembaca ?? [] })); D.aset = (duk?.aset ?? []).map((a) => ({ ...a, riwayat: a.riwayat ?? [] }));
     D.libur = lib; D.aturan = atur.filter((a) => ATURAN[a.kunci]).map((a) => ({ kunci: a.kunci, nama: ATURAN[a.kunci][0], nilai: ATURAN[a.kunci][3] === 'tanggal' ? a.nilai : +a.nilai, satuan: ATURAN[a.kunci][1], tanya: ATURAN[a.kunci][2], jenis: ATURAN[a.kunci][3] }));
     D.versiJadwal = Object.values(jh.filter((h) => h.jadwal_id === 1).reduce((o, h) => { (o[h.berlaku_mulai] ??= { mulai: h.berlaku_mulai, hari: {}, toleransi: h.toleransi_menit }).hari[h.hari] = [h.jam_masuk.slice(0, 5), h.jam_pulang.slice(0, 5)]; return o; }, {}));
     D.karyawan = kar.map((k) => ({
@@ -102,7 +109,8 @@
       ikatan: k.ikatan, masuk: k.tgl_masuk, akhir: k.tgl_akhir_kontrak, mode: k.mode_kerja, lokasi: k.lokasi_id, atasan: k.atasan_id, peran: k.peran, aktif: k.aktif, keluar: k.tgl_keluar, alasan: k.alasan_keluar, akun: !!k.auth_id, gantiSandi: k.ganti_sandi, authId: k.auth_id,
     }));
     if (D.karyawan.some((k) => k.id === D.sayaId && k.peran !== 'karyawan')) {
-      D.log = periksa(await sb.from('log_audit').select('*').order('id', { ascending: false }).limit(100)).map((l) => bacaLog(l, nama(kar)));
+      const catatan = sb.from('log_audit').select('*'); // catatan gaji ikut disembunyikan selama gaji belum dipakai
+      D.log = periksa(await (FITUR.has('gaji') ? catatan : catatan.eq('rahasia', false)).order('id', { ascending: false }).limit(100)).map((l) => bacaLog(l, nama(kar)));
       D.rekan = D.karyawan.filter((k) => k.aktif);
     } else { D.log = []; D.rekan = (await rpc('direktori')).map((r) => ({ ...r, posisi: r.posisi ?? '', aktif: true })); }
     await muatAbsen();
@@ -120,7 +128,7 @@
   Object.assign(D, {
     mulai: async () => kenali(periksa(await sb.auth.getSession()).session),
     masuk: async (email, sandi) => kenali(periksa(await sb.auth.signInWithPassword({ email: email.trim(), password: sandi })).session),
-    keluar: async () => { D.sayaId = null; D.karyawan = []; D.rekan = []; D.log = []; D.absensi = new Map(); D.koreksi = []; D.izin = []; D.lembur = []; D.mutasi = []; D.notifikasi = []; dilihat = null; await sb.auth.signOut({ scope: 'local' }); },
+    keluar: async () => { D.sayaId = null; D.karyawan = []; D.rekan = []; D.log = []; D.absensi = new Map(); D.koreksi = []; D.izin = []; D.lembur = []; D.mutasi = []; D.notifikasi = []; D.pengumuman = []; D.aset = []; dilihat = null; await sb.auth.signOut({ scope: 'local' }); },
     gantiSandi: async (baru) => { periksa(await sb.auth.updateUser({ password: baru })); await lalu(rpc('sandi_diganti')); },
     simpanProfil: (f) => lalu(rpc('perbarui_profil', { p_hp: f.hp, p_alamat: f.alamat })),
     simpanKaryawan: (id, f) => lalu(rpc('simpan_karyawan', { p_id: id, p_data: f })),
@@ -151,6 +159,19 @@
     batalkanIzin: (id) => lalu(rpc('batalkan_izin', { p_id: id })),
     ajukanLembur: (f) => lalu(rpc('ajukan_lembur', { p_tanggal: f.tanggal, p_mulai: f.mulai, p_selesai: f.selesai, p_alasan: f.alasan })),
     batalkanLembur: (id) => lalu(rpc('batalkan_lembur', { p_id: id })),
+    imporAbsensi: (baris, uji) => { const hasil = rpc('impor_absensi', { p_baris: baris, p_uji: uji }); return uji ? hasil : lalu(hasil); },
+    hapusAbsenImpor: (k, t) => lalu(rpc('hapus_absen_impor', { p_karyawan: k, p_tanggal: t })),
+    simpanPengumuman: async (id, f) => { // tanpa kunci "lampiran", lampiran lamanya dibiarkan
+      const isi = { judul: f.judul, isi: f.isi, departemen_id: f.departemen || null, sampai: f.sampai || null }, jalur = f.berkas ? `${crypto.randomUUID()}.${f.berkas.type === 'application/pdf' ? 'pdf' : 'jpg'}` : null;
+      if (jalur) { periksa(await sb.storage.from('pengumuman').upload(jalur, f.berkas, { contentType: f.berkas.type })); isi.lampiran = jalur; } else if (f.lepas) isi.lampiran = null;
+      return lalu(rpc('simpan_pengumuman', { p_id: id, p_data: isi }));
+    },
+    tarikPengumuman: (id) => lalu(rpc('tarik_pengumuman', { p_id: id })),
+    bacaPengumuman: async (id) => { await rpc('baca_pengumuman', { p_id: id }); const p = D.pengumuman.find((x) => x.id === id); if (p) { p.sudah = true; p.pembaca.push(D.sayaId); } }, // cukup ditandai, tidak perlu memuat ulang
+    lampiranPengumuman: async (jalur) => periksa(await sb.storage.from('pengumuman').createSignedUrl(jalur, 300)).signedUrl,
+    simpanAset: (id, f) => lalu(rpc('simpan_aset', { p_id: id, p_data: { nama: f.nama, kode: f.kode, nomor_seri: f.nomor_seri, kondisi: f.kondisi, catatan: f.catatan } })),
+    serahkanAset: (id, f) => lalu(rpc('serahkan_aset', { p_aset: id, p_karyawan: f.k, p_mulai: f.mulai, p_catatan: f.catatan })),
+    kembalikanAset: (id, f) => lalu(rpc('kembalikan_aset', { p_aset: id, p_selesai: f.selesai, p_kondisi: f.kondisi, p_catatan: f.catatan })),
     sesuaikanCuti: (k, tahun, jumlah, ket) => lalu(rpc('sesuaikan_cuti', { p_karyawan: k, p_tahun: tahun, p_jumlah: jumlah, p_keterangan: ket })),
     putuskan: (id, setuju, catatan) => lalu(rpc('putuskan_' + (D.izin.some((p) => p.id === id) ? 'izin' : D.lembur.some((p) => p.id === id) ? 'lembur' : 'koreksi'), { p_id: id, p_setuju: setuju, p_catatan: catatan ?? null })),
     lihatPeriode: async (id) => { dilihat = id; if (![...rekapan.keys()].some((k) => k.endsWith('|' + id))) await muatAbsen(); },
