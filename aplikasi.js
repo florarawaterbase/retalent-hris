@@ -26,6 +26,7 @@
     surat: '<rect x="4" y="5.500" width="16" height="13" rx="2"/><path d="m4.500 7.500 7.500 6 7.500-6"/>', masuk: '<path d="M4 13 6.500 5h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 13h5a3 3 0 0 0 6 0h5"/>',
     riwayat: '<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 1.8"/>',
     jam: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/>',
+    lembur: '<path d="M14.500 5.800A8 8 0 1 0 18.750 11M11 9v4.500l3 1.800M19 3v6M16 6h6"/>',
     profil: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c0-3.6 3.1-6.500 7-6.500s7 2.900 7 6.500"/>',
     lonceng: '<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6M10 19.5a2.2 2.2 0 0 0 4 0"/>',
     keluar: '<path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M14 8l4 4-4 4M18 12H9"/>',
@@ -38,7 +39,7 @@
   // ── Keadaan ──
   const alamatApp = () => location.protocol === 'file:' ? 'alamat aplikasi' : location.origin + location.pathname.replace(/index\.html$/, '');
   const kini = () => D.periode.find((p) => p.mulai <= D.HARI_INI && D.HARI_INI <= p.selesai) ?? D.periode[0]; // periode yang memuat hari ini
-  const S = { rute: '', per: kini()?.id, dep: '', cari: '', tampil: 'lembar', status: 'menunggu', aset: '', kategori: '', saran: 'baru', draf: {}, tab: 'pengajuan', tahun: D.HARI_INI.slice(0, 4) };
+  const S = { rute: '', per: kini()?.id, dep: '', cari: '', tampil: 'lembar', status: 'menunggu', aset: '', kategori: '', saran: 'baru', draf: {}, tab: 'pengajuan', tabLembur: 'pengajuan', tahun: D.HARI_INI.slice(0, 4) };
   const saya = () => D.orang(D.sayaId);
   const hr = () => saya().peran !== 'karyawan';
   const superA = () => saya().peran === 'super_admin';
@@ -56,12 +57,13 @@
   const aktif = () => D.karyawan.filter((k) => k.aktif);
 
   const MENU = [
-    ['ringkasan', 'Ringkasan', 'rumah', hr], ['kehadiran', 'Kehadiran', 'kisi', hr], ['cuti', 'Cuti & izin', 'cuti', hr], ['karyawan', 'Karyawan', 'orang', hr],
+    ['ringkasan', 'Ringkasan', 'rumah', hr], ['kehadiran', 'Kehadiran', 'kisi', hr], ['cuti', 'Cuti & izin', 'cuti', hr], ['lembur', 'Lembur', 'lembur', hr], ['karyawan', 'Karyawan', 'orang', hr],
     ['gaji', 'Gaji', 'dompet', superA], ['pengumuman', 'Pengumuman', 'corong', hr], ['dokumen', 'Dokumen', 'dokumen', hr], ['saran-masuk', 'Saran masuk', 'masuk', hr], ['aset', 'Aset kantor', 'kotak', hr], ['log', 'Log aktivitas', 'riwayat', hr], ['pengaturan', 'Pengaturan', 'atur', hr],
   ];
   const MENU_SAYA = [['saya', 'Absen', 'jam'], ['riwayat', 'Riwayat', 'kisi'], ['izin', 'Izin', 'cuti'], ['slip', 'Slip gaji', 'dompet'], ['rekan', 'Rekan kerja', 'orang'], ['dokumen', 'Dokumen', 'dokumen'], ['profil', 'Profil saya', 'profil'], ['saran', 'Kotak saran', 'surat']];
   const menuHr = () => MENU.filter((m) => D.fitur(m[0]) && m[3]());
   const menuSaya = () => MENU_SAYA.filter((m) => D.fitur(m[0]) && !(m[0] === 'dokumen' && hr())); // Human Growth membukanya dari Kelola
+  const lemburTunggu = () => D.lembur.filter((l) => l.status === 'menunggu').length;
   const saranBaru = () => D.saran.filter((r) => !r.selesai).length;
   const rutePertama = () => (menuHr()[0] ?? menuSaya()[0])[0];
 
@@ -69,7 +71,7 @@
   const kepala = (judul, sub = '', aksi = '') => `<div class="kepala"><div><h1>${judul}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${aksi ? `<div class="aksi">${aksi}</div>` : ''}</div>`;
   const inisial = (n) => esc(n.split(' ').map((x) => x[0]).slice(0, 2).join(''));
   const kartuOrang = (k, sub) => `<div class="orang"><span class="inisial" aria-hidden="true">${inisial(k.nama)}</span><div><b>${esc(k.nama)}</b><small>${sub ?? esc(k.departemen)}</small></div></div>`;
-  const CAP = { menunggu: ['tunggu', 'jam', 'Menunggu'], disetujui: ['ya', 'cek', 'Disetujui'], ditolak: ['tidak', 'silang', 'Ditolak'], dibatalkan: ['', 'silang', 'Dibatalkan'], dikunci: ['', 'gembok', 'Dikunci'], berjalan: ['', 'jam', 'Berjalan'] };
+  const CAP = { menunggu: ['tunggu', 'jam', 'Menunggu'], disetujui: ['ya', 'cek', 'Disetujui'], ditolak: ['tidak', 'silang', 'Ditolak'], dibatalkan: ['', 'silang', 'Dibatalkan'], dikabarkan: ['ya', 'cek', 'Dikabarkan'], dikunci: ['', 'gembok', 'Dikunci'], berjalan: ['', 'jam', 'Berjalan'] };
   const cap = (s) => `<span class="cap ${CAP[s][0]}">${ikon(CAP[s][1])}${CAP[s][2]}</span>`;
   const opsi = (daftar, pilih) => daftar.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(pilih) ? ' selected' : ''}>${esc(l)}</option>`).join('');
   const pilihPeriode = () => `<select data-ubah="per" aria-label="Periode">${opsi(D.periode.map((p) => [p.id, `${p.nama} (${rentangTgl(p.mulai, p.selesai)})`]), S.per)}</select>`;
@@ -77,11 +79,23 @@
   const kotakCari = (teks = 'Cari nama atau NIP') => `<input type="search" data-cari value="${esc(S.cari)}" placeholder="${teks}" aria-label="${teks}">`;
   const saring = (list) => list.filter((k) => (!S.dep || k.departemen === S.dep) && (k.nama + (k.nip ?? '')).toLowerCase().includes(S.cari.toLowerCase()));
 
+  const jamDari = (menit) => id(Math.round(menit / .6) / 100); // 100 menit = 1,67 jam
   const ringkasPengajuan = (p) => {
     if (p.jns === 'izin') return { judul: D.jenisIzin[p.jenis].nama, isi: `${rentangTgl(p.mulai, p.selesai)}, ${p.setengah ? `setengah hari (${p.setengah})` : id(p.hari) + ' hari kerja'}` };
-    if (p.jns === 'lembur') return { judul: 'Lembur', isi: `${tgl(p.tanggal)}, ${jam(p.mulai)}–${jam(p.selesai)} (${id(p.menit / 60)} jam)` };
+    if (p.jns === 'lembur') return { judul: 'Lembur', isi: `${tgl(p.tanggal)}, ${jam(p.mulai)}–${jam(p.selesai)} (${jamDari(p.menit)} jam)` };
     return { judul: 'Koreksi absen', isi: `${tgl(p.tanggal)}, masuk ${jam(p.masuk)}, pulang ${jam(p.pulang)}` };
   };
+
+  // Kabar terlambat dipasangkan dengan absennya. Yang terlambat tanpa mengabarkan ikut tampil; yang akhirnya izin tidak.
+  const kabarPada = (k, t) => D.telat.find((q) => sama(q.k, k) && q.tanggal === t);
+  const izinMenutup = (k, t) => D.izin.some((p) => sama(p.k, k) && ['menunggu', 'disetujui'].includes(p.status) && p.setengah !== 'siang' && p.mulai <= t && t <= p.selesai);
+  const wajibKabar = (t) => D.fitur('izin') && t >= (D.aturan.find((a) => a.kunci === 'absen_mulai')?.nilai ?? ''); // sebelum absen dipakai, belum ada tempat mengabarkan
+  const daftarTelat = (dari, sampai) => {
+    const di = (x) => x.tanggal >= dari && x.tanggal <= sampai, semua = new Set([...D.telat.filter(di), ...[...D.absensi.values()].filter((a) => a.telat && di(a))].map((x) => D.kunci(x.k, x.tanggal)));
+    return [...semua].map((n) => { const [k, t] = n.split('|'); return { k: D.orang(k), t, q: kabarPada(k, t), a: D.absensi.get(n) }; }).filter((x) => x.k && (x.a || !izinMenutup(x.k.id, x.t)))
+      .sort((a, b) => a.t !== b.t ? a.t < b.t ? 1 : -1 : (a.a?.masuk ?? a.q.tiba) < (b.a?.masuk ?? b.q.tiba) ? -1 : 1);
+  };
+  const capTelat = ({ t, q, a }) => a ? q ? `<span class="cap ya">${ikon('cek')}Tiba ${jam(a.masuk)}</span>` : wajibKabar(t) ? `<span class="cap tidak">${ikon('silang')}Tanpa kabar</span>` : '' : t === D.HARI_INI ? `<span class="cap tunggu">${ikon('jam')}Belum tiba</span>` : '';
 
   // Satu sel lembar periode; dipakai di lembar HR dan kalender karyawan
   const sel = (k, t, x = D.kode(k, t)) => {
@@ -93,6 +107,7 @@
     const baris = [tgl(t, { weekday: 'long', day: 'numeric', month: 'long' })];
     if (x.a) baris.push(`Masuk ${jam(x.a.masuk)}, pulang ${jam(x.a.pulang)}`);
     if (x.a?.telat) baris.push(`Terlambat ${x.a.telat} menit`);
+    const kabarnya = kabarPada(k.id, t); if (kabarnya) baris.push(`Mengabarkan tiba sekitar ${jam(kabarnya.tiba)}`);
     if (x.a?.jarak != null) baris.push(jarakDari(x.a, x.a.jarak));
     if (x.a?.sumber !== 'aplikasi' && x.a) baris.push(x.a.sumber === 'impor' ? 'Dari impor Excel' : 'Dari koreksi yang disetujui');
     if (x.izin) baris.push(D.jenisIzin[x.izin.jenis].nama + (separuh ? ` setengah hari (${separuh})` : ''));
@@ -114,16 +129,19 @@
   // Bahan briefing pagi: yang masih menunggu keputusan ikut ditampilkan, karena sakit mendadak biasanya baru diajukan pagi itu
   const lamaIzin = (q) => q.setengah ? `Setengah hari ${q.setengah}` : 'Sehari penuh';
   const daftarIzin = (list, kosong) => list.length ? `<ul class="briefing">${list.map((q) => `<li>${kartuOrang(D.orang(q.k), esc(D.jenisIzin[q.jenis].nama) + (q.selesai > D.HARI_INI ? `, sampai ${tgl(q.selesai)}` : ''))}<div class="tanda"><span class="cap durasi">${lamaIzin(q)}</span>${q.status === 'menunggu' ? cap('menunggu') : ''}</div><p>${esc(q.alasan)}</p></li>`).join('')}</ul>` : `<p class="kosong">${kosong}</p>`;
+  const aksiPutus = (q) => bolehPutus(q.k) ? `<button class="tb ringkas" data-aksi="tolak" data-id="${q.id}">Tolak</button><button class="tb ringkas utama" data-aksi="setuju" data-id="${q.id}">Setujui</button>` : '<span class="redup kecil">Diputuskan Super Admin</span>';
+  const barisAntre = (k, sub, aksi, isi) => `<li>${kartuOrang(k, esc(sub))}<div class="aksi">${aksi}</div><p>${isi}</p></li>`;
   H.ringkasan = () => {
     const p = kini(), semua = aktif().map((k) => ({ k, x: D.kode(k, D.HARI_INI) }));
     const hadir = semua.filter((s) => s.x.kode === 'H'), telat = semua.filter((s) => s.x.kode === 'T'), belum = semua.filter((s) => s.x.kode === 'B'), izin = semua.filter((s) => s.x.izin && !s.x.a);
     const bagian = [['hadir', 'Hadir', hadir], ['telat', 'Terlambat', telat], ['izin', 'Cuti & izin', izin], ['belum', 'Belum absen', belum]].filter((b) => b[2].length);
     const antre = [
       ...D.tinjau().map((a) => ({ k: D.orang(a.k), judul: luarRadius(a) ? 'Absen di luar radius' : 'Lokasi absen kurang akurat', isi: uraiTinjau(a), alasan: a.catatan, aksi: `<button class="tb ringkas" data-aksi="absen-rinci" data-k="${a.k}" data-t="${a.tanggal}">Lihat</button><button class="tb ringkas" data-aksi="tinjau" data-k="${a.k}" data-t="${a.tanggal}">Terima absen</button>` })),
-      ...D.tunggu().map((q) => ({ k: D.orang(q.k), ...ringkasPengajuan(q), alasan: q.alasan, aksi: (q.lampiran ? `<button class="tb ringkas" data-aksi="izin" data-id="${q.id}">Lihat surat</button>` : '') + (bolehPutus(q.k) ? `<button class="tb ringkas" data-aksi="tolak" data-id="${q.id}">Tolak</button><button class="tb ringkas utama" data-aksi="setuju" data-id="${q.id}">Setujui</button>` : '<span class="redup kecil">Diputuskan Super Admin</span>') })),
+      ...D.tunggu().map((q) => ({ k: D.orang(q.k), ...ringkasPengajuan(q), alasan: q.alasan, aksi: (q.lampiran ? `<button class="tb ringkas" data-aksi="izin" data-id="${q.id}">Lihat surat</button>` : '') + aksiPutus(q) })),
     ];
     const cutiIni = D.jadwal(D.HARI_INI) ? D.izin.filter((q) => ['disetujui', 'menunggu'].includes(q.status) && q.mulai <= D.HARI_INI && D.HARI_INI <= q.selesai && D.orang(q.k)?.aktif).sort((a, b) => D.orang(a.k).nama.localeCompare(D.orang(b.k).nama)) : [];
     const [cuti, lainnya] = [true, false].map((c) => cutiIni.filter((q) => /^cuti/i.test(D.jenisIzin[q.jenis].nama) === c)), sudah = semua.filter((o) => o.x.a).sort((a, b) => a.x.a.masuk < b.x.a.masuk ? -1 : 1);
+    const telatIni = daftarTelat(D.HARI_INI, D.HARI_INI), telatNanti = D.telat.filter((q) => q.tanggal > D.HARI_INI && D.orang(q.k)?.aktif && !izinMenutup(q.k, q.tanggal)).sort((a, b) => a.tanggal + a.tiba < b.tanggal + b.tiba ? -1 : 1);
     const batas = D.tambah(D.HARI_INI, 30);
     const catatan = [
       ...aktif().filter((k) => k.akhir && k.akhir <= batas).sort((a, b) => a.akhir < b.akhir ? -1 : 1).map((k) => [k, `Kontrak berakhir ${tgl(k.akhir, { day: 'numeric', month: 'short', year: 'numeric' })}`]),
@@ -134,15 +152,18 @@
     <div class="kolom">
       <div class="tumpuk">
       ${D.fitur('izin') ? `<div class="kolom rata"><section class="panel"><header><h2>Cuti hari ini</h2><span class="hitung">${cuti.length}</span></header>${daftarIzin(cuti, 'Tidak ada yang cuti.')}</section>
-      <section class="panel"><header><h2>Izin & sakit hari ini</h2><span class="hitung">${lainnya.length}</span></header>${daftarIzin(lainnya, 'Tidak ada yang izin atau sakit.')}</section></div>` : ''}
+      <section class="panel"><header><h2>Izin & sakit hari ini</h2><span class="hitung">${lainnya.length}</span></header>${daftarIzin(lainnya, 'Tidak ada yang izin atau sakit.')}</section></div>
+      <section class="panel"><header><h2>Terlambat hari ini</h2><span class="hitung">${telatIni.length}</span></header>
+        ${telatIni.length ? `<ul class="briefing">${telatIni.map((x) => `<li>${kartuOrang(x.k, x.q ? `Perkiraan tiba ${jam(x.q.tiba)}` : `Tiba ${jam(x.a.masuk)}, terlambat ${x.a.telat} menit`)}<div class="tanda">${capTelat(x)}</div>${x.q ? `<p>${esc(x.q.alasan)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="kosong">Belum ada yang terlambat atau mengabarkan akan terlambat.</p>'}
+        ${telatNanti.length ? `<div class="badan pisah"><h3>Sudah mengabarkan untuk hari berikutnya</h3><p class="kecil">${telatNanti.map((q) => `${esc(D.orang(q.k).nama)} <span class="redup">(${tgl(q.tanggal)}, tiba ${jam(q.tiba)})</span>`).join(', ')}</p></div>` : ''}</section>` : ''}
       <section class="panel"><header><h2>Perlu keputusan</h2>${antre.length ? `<span class="hitung oranye">${antre.length}</span>` : ''}</header>
-        ${antre.length ? `<ul class="antre">${antre.map((a) => `<li>${kartuOrang(a.k, esc(a.judul))}<div class="aksi">${a.aksi}</div><p>${esc(a.isi)}. <span class="redup">${esc(a.alasan)}</span></p></li>`).join('')}</ul>` : '<p class="kosong">Tidak ada yang menunggu. Pengajuan baru akan muncul di sini.</p>'}
+        ${antre.length ? `<ul class="antre">${antre.map((a) => barisAntre(a.k, a.judul, a.aksi, `${esc(a.isi)}. <span class="redup">${esc(a.alasan)}</span>`)).join('')}</ul>` : '<p class="kosong">Tidak ada yang menunggu. Pengajuan baru akan muncul di sini.</p>'}
       </section></div>
       <div class="tumpuk">
         <section class="panel"><header><h2>Kehadiran hari ini</h2><span class="redup kecil">${semua.length} orang</span></header>
           ${bagian.length ? '' : '<p class="kosong">Hari ini libur.</p>'}<div class="badan"${bagian.length ? '' : ' hidden'}><div class="pita" aria-hidden="true">${bagian.map((b) => `<i class="w-${b[0]}" style="flex:${b[2].length}"></i>`).join('')}</div>
           <div class="uraian">${bagian.map((b) => `<div><i class="w-${b[0]}"></i>${b[1]}<b>${b[2].length}</b></div>`).join('')}</div></div>
-          ${belum.length ? `<div class="badan pisah"><h3>Belum absen (${belum.length})</h3><p class="kecil">${belum.map((s) => esc(s.k.nama) + (cutiIni.some((q) => sama(q.k, s.k.id)) ? ' <span class="redup">(izinnya menunggu)</span>' : '')).join(', ')}</p></div>` : ''}
+          ${belum.length ? `<div class="badan pisah"><h3>Belum absen (${belum.length})</h3><p class="kecil">${belum.map((s) => esc(s.k.nama) + (cutiIni.some((q) => sama(q.k, s.k.id)) ? ' <span class="redup">(izinnya menunggu)</span>' : kabarPada(s.k.id, D.HARI_INI) ? ` <span class="redup">(tiba sekitar ${jam(kabarPada(s.k.id, D.HARI_INI).tiba)})</span>` : '')).join(', ')}</p></div>` : ''}
           ${sudah.length ? `<div class="badan pisah"><h3>Sudah absen (${sudah.length})</h3><ul class="jam-masuk">${sudah.map(({ k, x }) => `<li><span>${esc(k.nama)}</span><b${x.a.telat ? ' class="telat"' : ''}>${jam(x.a.masuk)}</b></li>`).join('')}</ul></div>` : ''}
         </section>
         <section class="panel"><header><h2>Perlu diperhatikan</h2></header>
@@ -166,7 +187,8 @@
     return `<div class="gulir" tabindex="0" aria-label="Lembar kehadiran, bisa digeser"><table class="lembar"><thead><tr><th class="nama lengket" scope="col">Karyawan</th>${hari.map((t, i) => `<th scope="col" class="${D.jadwal(t) ? '' : 'minggu'}${t === D.HARI_INI ? ' kini' : ''}${batas(t, i)}">${h[D.hariKe(t)]}<b>${+t.slice(8)}</b></th>`).join('')}</tr></thead>
     <tbody>${daftar.map((k) => `<tr><td class="nama lengket"><button class="tautan" style="color:inherit;font-weight:500" data-aksi="karyawan" data-k="${k.id}">${esc(k.nama)}</button></td>${hari.map((t, i) => { const c = sel(k, t); return `<td class="${c.kelas === 'L' ? 'L' : ''}${batas(t, i)}">${c.diam ? '' : c.kelas === 'L' ? `<span class="sel L" data-petunjuk="${esc(c.teks)}"></span>` : `<button class="sel ${c.kelas}" ${c.ada ? `data-aksi="absen-rinci" data-k="${k.id}" data-t="${t}"` : ''} data-petunjuk="${esc(c.teks)}" aria-label="${esc(k.nama + ', ' + c.teks.replace(/\n/g, '. '))}" tabindex="-1"><span>${c.isi}</span></button>`}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>${legenda()}`;
   };
-  const catatanRekap = (k, r, p) => [r.alpa ? `${id(r.alpa)} hari alpa` : '', r.sisaCuti === null && D.fitur('izin') ? 'Belum dapat cuti' : '', D.mutasi.filter((m) => m.k === k.id && m.jenis === 'penyesuaian' && m.tahun === +p.selesai.slice(0, 4)).map((m) => `Cuti ${tanda(m.jumlah)} hari`).join(', ')].filter(Boolean).join(', ');
+  const tanpaKabar = (k, p) => [...D.absensi.values()].filter((a) => a.telat && sama(a.k, k.id) && a.tanggal >= p.mulai && a.tanggal <= p.selesai && wajibKabar(a.tanggal) && !kabarPada(a.k, a.tanggal)).length;
+  const catatanRekap = (k, r, p) => [r.alpa ? `${id(r.alpa)} hari alpa` : '', tanpaKabar(k, p) ? `${tanpaKabar(k, p)} terlambat tanpa kabar` : '', r.sisaCuti === null && D.fitur('izin') ? 'Belum dapat cuti' : '', D.mutasi.filter((m) => m.k === k.id && m.jenis === 'penyesuaian' && m.tahun === +p.selesai.slice(0, 4)).map((m) => `Cuti ${tanda(m.jumlah)} hari`).join(', ')].filter(Boolean).join(', ');
   // Judul di layar, judul di Excel (mengikuti "Dashboard Presensi Office"), isinya, dan modul yang harus aktif
   const KOLOM_REKAP = [['Hadir', 'Hadir', (r) => r.hadir], ['Terlambat', 'Total Terlambat', (r) => r.terlambat], ['Izin dokter', 'Izin Dokter', (r) => r.dokter, 'izin'], ['Cuti', 'Cuti', (r) => r.cuti, 'izin'], ['Izin lain', 'Izin Lain', (r) => r.izin, 'izin'], ['Alpa', 'Alpa', (r) => r.alpa], ['Lembur (jam)', 'Lembur/Jam', (r) => r.menitLembur / 60, 'lembur'], ['Sisa cuti', 'Sisa Cuti', (r) => r.sisaCuti, 'izin']];
   const kolomRekap = () => KOLOM_REKAP.filter((c) => !c[3] || D.fitur(c[3]));
@@ -177,7 +199,13 @@
     return `<tr${a ? ` data-aksi="absen-rinci" data-k="${k.id}" data-t="${a.tanggal}"` : ''}><td>${kartuOrang(k)}</td><td>${jam(a?.masuk)}</td><td class="sembunyi">${jam(a?.pulang)}</td><td class="sembunyi redup">${a ? a.jarak != null ? jarakDari(a, a.jarak) : a.sumber !== 'aplikasi' ? a.sumber === 'impor' ? 'Dari impor' : 'Dari koreksi' : k.mode === 'remote' ? 'Remote' : 'Lapangan' : '–'}</td><td>${st}</td></tr>`; }).join('')}</tbody></table>`;
 
   H.cuti = () => {
-    const tab = `<div class="pilah" role="group" aria-label="Tampilan"><button data-set="tab" data-nilai="pengajuan" aria-pressed="${S.tab === 'pengajuan'}">Pengajuan</button><button data-set="tab" data-nilai="saldo" aria-pressed="${S.tab === 'saldo'}">Saldo cuti</button></div>`;
+    const tab = `<div class="pilah" role="group" aria-label="Tampilan"><button data-set="tab" data-nilai="pengajuan" aria-pressed="${S.tab === 'pengajuan'}">Pengajuan</button><button data-set="tab" data-nilai="saldo" aria-pressed="${S.tab === 'saldo'}">Saldo cuti</button><button data-set="tab" data-nilai="terlambat" aria-pressed="${S.tab === 'terlambat'}">Terlambat</button></div>`;
+    if (S.tab === 'terlambat') {
+      const p = per(), sampai = p === kini() ? [p.selesai, D.tambah(D.HARI_INI, 7)].sort()[1] : p.selesai, cocok = new Set(saring(D.karyawan).map((k) => k.id)); // kabar untuk minggu depan ikut tampil
+      const daftar = daftarTelat(p.mulai, sampai).filter((x) => cocok.has(x.k.id)), tanpa = daftar.filter((x) => !x.q && wajibKabar(x.t)).length;
+      return kepala('Cuti & izin', `${p.nama}: ${daftar.filter((x) => x.a?.telat).length} kali terlambat, ${tanpa} di antaranya tanpa kabar. Kabar terlambat tidak perlu disetujui.`) + `<div class="saring">${tab}${pilihPeriode()}${pilihDep()}${kotakCari()}</div>
+      <section class="panel">${daftar.length ? `<table><thead><tr><th>Karyawan</th><th>Tanggal</th><th>Perkiraan tiba</th><th class="sembunyi">Absen masuk</th><th class="sembunyi">Alasan</th></tr></thead><tbody>${daftar.map((x) => `<tr data-aksi="telat-rinci" data-k="${x.k.id}" data-t="${x.t}"><td>${kartuOrang(x.k)}</td><td style="white-space:nowrap">${tgl(x.t)}</td><td>${x.q ? jam(x.q.tiba) : capTelat(x) || '–'}</td><td class="sembunyi" style="white-space:nowrap">${x.a ? `${jam(x.a.masuk)}${x.a.telat ? ` <span class="redup kecil">(${x.a.telat} menit)</span>` : ''}` : capTelat(x) || '–'}</td><td class="sembunyi">${esc(x.q?.alasan)}</td></tr>`).join('')}</tbody></table>` : '<p class="kosong">Tidak ada yang terlambat di periode ini.</p>'}</section>`;
+    }
     if (S.tab === 'saldo') {
       const daftar = saring(aktif()), th = S.tahun, tahun = [...new Set([D.HARI_INI.slice(0, 4), ...D.mutasi.map((m) => String(m.tahun))])].sort();
       return kepala('Cuti & izin', 'Saldo dihitung dari riwayat jatah, pemakaian, dan penyesuaian. Buka nama karyawan untuk menyesuaikan.') + `<div class="saring">${tab}${tahun.length > 1 ? `<select data-ubah="tahun" aria-label="Tahun">${opsi(tahun.map((t) => [t, 'Tahun ' + t]), th)}</select>` : ''}${pilihDep()}${kotakCari()}</div><section class="panel"><table><thead><tr><th>Karyawan</th><th class="angka sembunyi">Jatah</th><th class="angka sembunyi">Penyesuaian</th><th class="angka sembunyi">Terpakai</th><th class="angka">Sisa</th></tr></thead><tbody>${daftar.map((k) => { const j = (...n) => jumlahCuti(k.id, th, ...n);
@@ -186,6 +214,25 @@
     const daftar = D.izin.filter((p) => !S.status || p.status === S.status).sort((a, b) => a.mulai < b.mulai ? 1 : -1);
     return kepala('Cuti & izin', 'Jumlah hari dihitung dari hari kerja, bukan hari kalender.') + `<div class="saring">${tab}<select data-ubah="status" aria-label="Status">${opsi([['menunggu', 'Menunggu'], ['disetujui', 'Disetujui'], ['ditolak', 'Ditolak'], ['dibatalkan', 'Dibatalkan'], ['', 'Semua status']], S.status)}</select></div>
     <section class="panel">${daftar.length ? `<table><thead><tr><th>Karyawan</th><th class="sembunyi">Alasan</th><th>Tanggal</th><th class="angka sembunyi">Hari kerja</th><th>Status</th></tr></thead><tbody>${daftar.map((p) => `<tr data-aksi="izin" data-id="${p.id}"><td>${kartuOrang(D.orang(p.k), esc(D.jenisIzin[p.jenis].nama))}</td><td class="sembunyi">${esc(p.alasan)}</td><td style="white-space:nowrap">${rentangTgl(p.mulai, p.selesai)}</td><td class="angka sembunyi">${id(p.hari)}</td><td>${cap(p.status)}</td></tr>`).join('')}</tbody></table>` : '<p class="kosong">Tidak ada pengajuan dengan status ini.</p>'}</section>`;
+  };
+
+  // ── Lembur: persetujuan dan rekap ──
+  const lemburTampil = () => {
+    const p = per(), cocok = new Set(saring(D.karyawan).map((k) => k.id)), semua = D.lembur.filter((l) => cocok.has(l.k)), di = semua.filter((l) => l.tanggal >= p.mulai && l.tanggal <= p.selesai).sort((a, b) => a.tanggal + a.mulai < b.tanggal + b.mulai ? 1 : -1);
+    const menit = (list) => list.reduce((s, l) => s + l.menit, 0), rekap = [...new Set(di.filter((l) => ['disetujui', 'menunggu'].includes(l.status)).map((l) => l.k))].map((n) => {
+      const milik = di.filter((l) => l.k === n), ya = milik.filter((l) => l.status === 'disetujui'), libur = ya.filter((l) => !D.jadwal(l.tanggal)); return { k: D.orang(n), kali: ya.length, kerja: menit(ya) - menit(libur), libur: menit(libur), jumlah: menit(ya), tunggu: menit(milik.filter((l) => l.status === 'menunggu')) };
+    }).sort((a, b) => a.k.nama.localeCompare(b.k.nama));
+    return { p, di, rekap, tunggu: semua.filter((l) => l.status === 'menunggu').sort((a, b) => a.tanggal < b.tanggal ? -1 : 1), jumlah: (n) => rekap.reduce((s, r) => s + r[n], 0) };
+  };
+  const waktuLembur = (l) => `${tgl(l.tanggal)}, ${jam(l.mulai)}–${jam(l.selesai)}`;
+  H.lembur = () => {
+    const { p, di, rekap, tunggu, jumlah } = lemburTampil(), sudah = di.filter((l) => l.status !== 'menunggu'), sel = (n) => n ? jamDari(n) : '<span class="nol">0</span>';
+    const tab = `<div class="pilah" role="group" aria-label="Tampilan">${[['pengajuan', 'Pengajuan'], ['rekap', 'Rekap']].map(([v, l]) => `<button data-set="tabLembur" data-nilai="${v}" aria-pressed="${S.tabLembur === v}">${l}</button>`).join('')}</div>`;
+    const atas = kepala('Lembur', `${p.nama}, ${rentangTgl(p.mulai, p.selesai)}. ${jamDari(jumlah('jumlah'))} jam disetujui.`, `<button class="tb" data-aksi="ekspor-lembur">${ikon('unduh')}Unduh rekap</button>`) + `<div class="saring">${tab}${pilihPeriode()}${pilihDep()}${kotakCari()}</div>`;
+    if (S.tabLembur === 'rekap') return atas + `<section class="panel">${rekap.length ? `<table><thead><tr><th>Karyawan</th><th class="angka sembunyi">Kali</th><th class="angka sembunyi">Hari kerja (jam)</th><th class="angka sembunyi">Hari libur (jam)</th><th class="angka">Disetujui (jam)</th><th class="angka">Menunggu (jam)</th></tr></thead><tbody>${rekap.map((r) => `<tr data-aksi="lembur-orang" data-k="${r.k.id}"><td>${kartuOrang(r.k)}</td><td class="angka sembunyi">${nolRedup(r.kali)}</td><td class="angka sembunyi">${sel(r.kerja)}</td><td class="angka sembunyi">${sel(r.libur)}</td><td class="angka" style="font-weight:600">${sel(r.jumlah)}</td><td class="angka">${sel(r.tunggu)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Jumlah (${rekap.length} orang)</td><td class="angka sembunyi">${jumlah('kali')}</td><td class="angka sembunyi">${jamDari(jumlah('kerja'))}</td><td class="angka sembunyi">${jamDari(jumlah('libur'))}</td><td class="angka">${jamDari(jumlah('jumlah'))}</td><td class="angka">${jamDari(jumlah('tunggu'))}</td></tr></tfoot></table>` : '<p class="kosong">Belum ada lembur di periode ini.</p>'}</section>`;
+    return atas + `<div class="tumpuk"><section class="panel"><header><h2>Perlu persetujuan</h2>${tunggu.length ? `<span class="hitung oranye">${tunggu.length}</span>` : ''}</header>
+      ${tunggu.length ? `<ul class="antre">${tunggu.map((l) => barisAntre(D.orang(l.k), `${waktuLembur(l)} (${jamDari(l.menit)} jam${D.jadwal(l.tanggal) ? '' : ', hari libur'})`, aksiPutus(l), esc(l.alasan))).join('')}</ul>` : '<p class="kosong">Tidak ada yang menunggu. Pengajuan baru akan muncul di sini.</p>'}</section>
+      <section class="panel"><header><h2>Riwayat ${esc(p.nama)}</h2></header>${sudah.length ? `<table><thead><tr><th>Karyawan</th><th class="sembunyi">Pekerjaan</th><th>Waktu</th><th class="angka sembunyi">Jam</th><th>Status</th></tr></thead><tbody>${sudah.map((l) => `<tr data-aksi="lembur-rinci" data-id="${l.id}"><td>${kartuOrang(D.orang(l.k))}</td><td class="sembunyi">${esc(l.alasan)}</td><td>${waktuLembur(l)}</td><td class="angka sembunyi">${jamDari(l.menit)}</td><td>${cap(l.status)}</td></tr>`).join('')}</tbody></table>` : '<p class="kosong">Belum ada lembur yang diputuskan di periode ini.</p>'}</section></div>`;
   };
 
   H.karyawan = () => {
@@ -297,7 +344,7 @@
   const kalender = (k, p) => { const hari = D.rentang(p.mulai, p.selesai); return `<div class="kalender">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((h) => `<div class="judul">${h}</div>`).join('')}${'<div></div>'.repeat(D.hariKe(hari[0]) - 1)}${hari.map((t) => { const c = sel(k, t); return `<${c.diam ? 'div' : 'button data-aksi="hari" data-t="' + t + '"'} class="hari ${c.kelas === 'L' ? 'L' : ''} ${t === D.HARI_INI ? 'kini' : ''}" ${c.diam ? '' : `data-petunjuk="${esc(c.teks)}" aria-label="${esc(c.teks.replace(/\n/g, '. '))}"`}>${+t.slice(8)}<span class="sel ${c.kelas}"><span>${c.isi}</span></span></${c.diam ? 'div' : 'button'}>`; }).join('')}</div>`; };
 
   H.saya = () => {
-    const k = saya(), a = D.absensi.get(D.kunci(k.id, D.HARI_INI)), r = D.rekap(k, kini()), x = D.kode(k, D.HARI_INI), telat = D.cekTelat(k.id), j = D.jadwal(D.HARI_INI);
+    const k = saya(), a = D.absensi.get(D.kunci(k.id, D.HARI_INI)), r = D.rekap(k, kini()), x = D.kode(k, D.HARI_INI), telat = D.cekTelat(k.id), j = D.jadwal(D.HARI_INI), kabarku = kabarPada(k.id, D.HARI_INI);
     const angka = D.fitur('izin') ? [[r.sisaCuti === null ? '–' : id(r.sisaCuti), r.sisaCuti === null ? 'Belum dapat cuti' : 'Sisa cuti'], [r.terlambat, 'Terlambat'], [id(r.menitLembur / 60), 'Jam lembur']] : [[r.hadir, 'Hadir'], [r.terlambat, 'Terlambat'], [id(r.alpa), 'Alpa']];
     const kabar = D.pengumuman.filter((p) => p.tayang && p.untukSaya);
     const ket = a ? a.pulang ? 'Absen hari ini sudah lengkap.' : a.tinjau ? 'Tercatat di luar radius, menunggu ditinjau Human Growth.' : a.telat ? `Terlambat ${a.telat} menit.` : 'Tepat waktu.' : telat ? `Sudah lewat batas toleransi. Tercatat terlambat ${telat} menit.` : x.izin?.setengah ? `Anda ${D.jenisIzin[x.izin.jenis].nama.toLowerCase()} setengah hari (${x.izin.setengah}).` : j ? `Jam kerja ${jam(j.masuk)}–${jam(j.pulang)}, toleransi ${j.toleransi} menit.` : 'Hari ini libur.';
@@ -305,6 +352,7 @@
       <section class="panel absen"><div><div class="jam">${jam(D.jam)}</div><p class="redup" style="margin-top:12px">${ket}</p></div>
         <div class="waktu"><div><span class="redup kecil">Masuk</span><b>${jam(a?.masuk)}</b></div><div><span class="redup kecil">Pulang</span><b>${jam(a?.pulang)}</b></div></div>
         ${x.izin && !x.izin.setengah && !a ? `<p>Anda sedang ${esc(D.jenisIzin[x.izin.jenis].nama.toLowerCase())}.</p>` : a?.pulang ? '' : k.mode === 'kantor' && !titikKantor(k) ? `<p class="info">Titik lokasi kantor belum diatur, jadi absen belum bisa dipakai. ${hr() ? '<a class="tautan" href="#/pengaturan">Atur di Pengaturan</a>' : 'Hubungi Human Growth.'}</p>` : `<button class="tb utama penuh" data-aksi="absen">${ikon('titik')}${a ? 'Absen pulang' : 'Absen masuk'}</button>`}
+        ${D.fitur('izin') && !a && j && D.jam < j.pulang && !izinMenutup(k.id, D.HARI_INI) ? kabarku ? `<p class="info">Kabar terlambat terkirim: tiba sekitar ${jam(kabarku.tiba)}. <button class="tautan" data-aksi="ajukan-izin" data-jenis="terlambat">Ubah</button></p>` : '<p class="kecil redup">Akan terlambat? <button class="tautan" data-aksi="ajukan-izin" data-jenis="terlambat">Kabari Human Growth</button></p>' : ''}
       </section>
       <div class="tumpuk"><section class="panel tiga">${angka.map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('')}</section>
       ${D.fitur('pengumuman') ? `<section class="panel"><header><h2>Pengumuman</h2></header>${daftarPengumuman(kabar) || '<p class="kosong">Belum ada pengumuman.</p>'}</section>` : ''}</div></div>`;
@@ -315,9 +363,10 @@
     <section class="panel"><header><h2>${D.fitur('lembur') ? 'Koreksi & lembur' : 'Koreksi absen'}</h2></header>${kor.map((c) => { const q = ringkasPengajuan(c); return `<button class="baris" data-aksi="pengajuan" data-id="${c.id}"><div class="orang"><div><b>${q.judul}</b><small>${esc(q.isi)}</small></div></div>${cap(c.status)}</button>`; }).join('') || `<p class="kosong">Belum ada koreksi${D.fitur('lembur') ? ' atau lembur' : ''} di periode ini.</p>`}</section></div>`;
   };
   H.izin = () => {
-    const k = saya(), th = +D.HARI_INI.slice(0, 4), m = D.mutasi.filter((x) => x.k === k.id).sort((a, b) => b.id - a.id), l = D.izin.filter((p) => p.k === k.id).sort((a, b) => a.mulai < b.mulai ? 1 : -1);
+    const k = saya(), th = +D.HARI_INI.slice(0, 4), m = D.mutasi.filter((x) => x.k === k.id).sort((a, b) => b.id - a.id), l = [...D.izin.filter((p) => p.k === k.id), ...D.telat.filter((q) => q.k === k.id).map((q) => ({ ...q, mulai: q.tanggal }))].sort((a, b) => a.mulai < b.mulai ? 1 : -1);
+    const baris = (p) => { const q = p.tiba ? { judul: 'Terlambat', isi: `${tgl(p.tanggal)}, tiba sekitar ${jam(p.tiba)}` } : ringkasPengajuan(p); return `<button class="baris" ${p.tiba ? `data-aksi="telat-rinci" data-k="${p.k}" data-t="${p.tanggal}"` : `data-aksi="izin" data-id="${p.id}"`}><div class="orang"><div><b>${esc(q.judul)}</b><small>${esc(q.isi)}</small></div></div>${cap(p.status ?? 'dikabarkan')}</button>`; };
     const sisa = [th, th + 1].filter((t) => D.dapatCuti(k.id, t)).map((t) => `Sisa cuti ${t}: ${id(D.saldo(k.id, t))} hari`).join('. ');
-    return kepala('Izin & cuti', sisa ? sisa + '.' : k.ikatan === 'magang' ? 'Status magang tidak mendapat jatah cuti. Izin lain tetap bisa diajukan.' : `Jatah cuti didapat setelah masa kerja ${D.masaKerja} bulan. Izin lain tetap bisa diajukan.`, `<button class="tb utama" data-aksi="ajukan-izin">${ikon('tambah')}Ajukan izin</button>`) + `<div class="kolom"><section class="panel"><header><h2>Pengajuan saya</h2></header>${l.map((p) => { const q = ringkasPengajuan(p); return `<button class="baris" data-aksi="izin" data-id="${p.id}"><div class="orang"><div><b>${esc(q.judul)}</b><small>${esc(q.isi)}</small></div></div>${cap(p.status)}</button>`; }).join('') || '<p class="kosong">Belum ada pengajuan.</p>'}</section>
+    return kepala('Izin & cuti', sisa ? sisa + '.' : k.ikatan === 'magang' ? 'Status magang tidak mendapat jatah cuti. Izin lain tetap bisa diajukan.' : `Jatah cuti didapat setelah masa kerja ${D.masaKerja} bulan. Izin lain tetap bisa diajukan.`, `<button class="tb utama" data-aksi="ajukan-izin">${ikon('tambah')}Ajukan izin</button>`) + `<div class="kolom"><section class="panel"><header><h2>Pengajuan saya</h2></header>${l.map(baris).join('') || '<p class="kosong">Belum ada pengajuan.</p>'}</section>
     <section class="panel"><header><h2>Riwayat saldo cuti</h2></header>${m.map((x) => `<div class="baris"><div class="orang"><div><b style="font-weight:500">${esc(x.ket)}</b><small>${x.mulai ? `Untuk ${rentangTgl(x.mulai, x.selesai)}` : `${tgl(x.tanggal)}, saldo ${x.tahun}`}</small></div></div><span style="font-weight:600">${tanda(x.jumlah)}</span></div>`).join('') || '<p class="kosong">Belum ada jatah cuti.</p>'}</section></div>`;
   };
   H.slip = () => { const final = D.periode.filter((p) => p.status === 'dikunci' && saya().masuk <= p.selesai); return kepala('Slip gaji', 'Slip muncul setelah periode dikunci.') + `<section class="panel">${final.map((p) => `<button class="baris" data-aksi="slip" data-k="${D.sayaId}" data-per="${p.id}"><b style="font-weight:600">${p.nama}</b><span>${rp(D.gaji(saya(), p).bersih)}</span></button>`).join('') || '<p class="kosong">Belum ada slip. Slip pertama Anda muncul setelah periode ini dikunci.</p>'}</section>`; };
@@ -333,7 +382,7 @@
 
   // ══════════ Kerangka ══════════
   const tautanNav = ([r, l, i], hitung) => `<a href="#/${r}"${S.rute === r ? ' aria-current="page"' : ''}>${ikon(i)}${l}${hitung ? `<span class="jumlah" aria-label="${hitung} menunggu">${hitung}</span>` : ''}</a>`;
-  const lencana = (r) => r === 'ringkasan' ? jumlahTunggu() : r === 'saran-masuk' ? saranBaru() : 0;
+  const lencana = (r) => r === 'ringkasan' ? jumlahTunggu() : r === 'lembur' ? lemburTunggu() : r === 'saran-masuk' ? saranBaru() : 0;
   const navLengkap = () => { const m = menuHr(); return (m.length ? `<nav class="nav" aria-label="Kelola"><h2>Kelola</h2>${m.map((x) => tautanNav(x, lencana(x[0]))).join('')}</nav>` : '') + `<nav class="nav" aria-label="Pribadi">${m.length ? '<h2>Pribadi</h2>' : ''}${menuSaya().map((x) => tautanNav(x)).join('')}</nav>`; };
   const gerbang = (isi) => { $('#akar').innerHTML = `<main class="gerbang">${isi}</main>`; };
   const gambar = () => {
@@ -405,7 +454,34 @@
       const c = [...D.koreksi, ...D.lembur].find((x) => sama(x.id, d.id)), q = ringkasPengajuan(c);
       buka(q.judul, `<dl class="rinci"><dt>Untuk</dt><dd>${esc(q.isi)}</dd><dt>Alasan</dt><dd>${esc(c.alasan)}</dd><dt>Status</dt><dd>${cap(c.status)}</dd>${c.catatan ? `<dt>Catatan</dt><dd>${esc(c.catatan)}</dd>` : ''}</dl>`, c.jns === 'lembur' && c.status === 'menunggu' ? `<button class="tb bahaya" data-aksi="batal-lembur" data-id="${c.id}">Batalkan pengajuan</button>` : '');
     },
-    'batal-lembur': async (d) => { await D.batalkanLembur(D.lembur.find((x) => sama(x.id, d.id)).id); tutup(); gambar(); kabar('Pengajuan dibatalkan.'); },
+    'batal-lembur': async (d) => {
+      const l = D.lembur.find((x) => sama(x.id, d.id)), yakin = l.status === 'disetujui';
+      if (yakin && !d.yakin) return buka('Batalkan lembur?', `<p>${esc(D.orang(l.k).nama)}: ${esc(ringkasPengajuan(l).isi)}.</p><p style="margin-top:12px">Jamnya keluar dari rekap, dan karyawan diberi tahu.</p>`, `<button class="tb" data-aksi="tutup">Tidak jadi</button><button class="tb bahaya" data-aksi="batal-lembur" data-id="${l.id}" data-yakin="1">Ya, batalkan lembur</button>`);
+      await D.batalkanLembur(l.id); tutup(); gambar(); kabar(yakin ? 'Lembur dibatalkan. Karyawan sudah diberi tahu.' : 'Pengajuan dibatalkan.');
+    },
+    'lembur-rinci': (d) => { // dibuka Human Growth
+      const l = D.lembur.find((x) => sama(x.id, d.id)), terkunci = D.periode.some((p) => p.status === 'dikunci' && p.mulai <= l.tanggal && l.tanggal <= p.selesai), boleh = bolehPutus(l.k) && !terkunci;
+      buka('Lembur', `${kartuOrang(D.orang(l.k))}<br><dl class="rinci"><dt>Tanggal</dt><dd>${tgl(l.tanggal, { weekday: 'long', day: 'numeric', month: 'long' })}${D.jadwal(l.tanggal) ? '' : ' (libur)'}</dd><dt>Jam</dt><dd>${jam(l.mulai)}–${jam(l.selesai)}, ${jamDari(l.menit)} jam</dd><dt>Pekerjaan</dt><dd>${esc(l.alasan)}</dd><dt>Status</dt><dd>${cap(l.status)}</dd>${l.oleh ? `<dt>Diputuskan oleh</dt><dd>${esc(D.orang(l.oleh)?.nama ?? 'Human Growth')}</dd>` : ''}${l.catatan ? `<dt>Catatan</dt><dd>${esc(l.catatan)}</dd>` : ''}</dl>`,
+        !boleh ? '' : l.status === 'menunggu' ? `<button class="tb" data-aksi="tolak" data-id="${l.id}">Tolak</button><button class="tb utama" data-aksi="setuju" data-id="${l.id}">Setujui</button>` : l.status === 'disetujui' ? `<button class="tb bahaya" data-aksi="batal-lembur" data-id="${l.id}">Batalkan lembur</button>` : '');
+    },
+    'lembur-orang': (d) => {
+      const k = D.orang(d.k), { p, di } = lemburTampil(), l = di.filter((x) => x.k === k.id), ya = l.filter((x) => x.status === 'disetujui').reduce((s, x) => s + x.menit, 0);
+      buka(`Lembur ${esc(p.nama)}`, `${kartuOrang(k)}<p style="margin:16px 0 8px">${jamDari(ya)} jam disetujui.</p>${l.map((x) => `<button class="baris" style="padding-inline:0" data-aksi="lembur-rinci" data-id="${x.id}"><div class="orang"><div><b>${esc(ringkasPengajuan(x).isi)}</b><small>${esc(x.alasan)}</small></div></div>${cap(x.status)}</button>`).join('')}`);
+    },
+    'ekspor-lembur': () => {
+      const { p, di, rekap } = lemburTampil(), n = (m) => Math.round(m / .6) / 100, angka = (judul) => ({ judul, lebar: 16, angka: true }); if (!di.length) throw new Error('Belum ada lembur di periode ini.');
+      unduh(`lembur-${p.nama.toLowerCase().replace(' ', '-')}.xlsx`, window.Excel.tulis([
+        { nama: 'Rekap', kolom: [{ judul: 'NIP', lebar: 12 }, { judul: 'Nama', lebar: 28 }, { judul: 'Departemen' }, angka('Kali'), angka('Jam hari kerja'), angka('Jam hari libur'), angka('Jam disetujui'), angka('Jam menunggu')], baris: rekap.map((r) => [r.k.nip, r.k.nama, r.k.departemen, r.kali, n(r.kerja), n(r.libur), n(r.jumlah), n(r.tunggu)]) },
+        { nama: 'Rincian', kolom: [{ judul: 'Tanggal', lebar: 12, tanggal: true }, { judul: 'NIP', lebar: 12 }, { judul: 'Nama', lebar: 28 }, { judul: 'Departemen' }, { judul: 'Mulai', lebar: 9 }, { judul: 'Selesai', lebar: 9 }, angka('Jam'), { judul: 'Hari', lebar: 12 }, { judul: 'Pekerjaan', lebar: 40 }, { judul: 'Status', lebar: 13 }, { judul: 'Diputuskan oleh', lebar: 24 }, { judul: 'Catatan', lebar: 30 }],
+          baris: [...di].reverse().map((l) => { const k = D.orang(l.k); return [l.tanggal, k.nip, k.nama, k.departemen, l.mulai, l.selesai, n(l.menit), D.jadwal(l.tanggal) ? 'Hari kerja' : 'Hari libur', l.alasan, CAP[l.status][2], l.oleh ? D.orang(l.oleh)?.nama ?? '' : '', l.catatan ?? '']; }) },
+      ])); kabar('Rekap lembur diunduh.');
+    },
+    'telat-rinci': (d) => {
+      const k = D.orang(d.k), q = kabarPada(k.id, d.t), a = D.absensi.get(D.kunci(k.id, d.t));
+      buka('Terlambat', `${hr() ? kartuOrang(k) + '<br>' : ''}<dl class="rinci"><dt>Tanggal</dt><dd>${tgl(d.t, { weekday: 'long', day: 'numeric', month: 'long' })}</dd>${q ? `<dt>Perkiraan tiba</dt><dd>${jam(q.tiba)}</dd><dt>Dikabarkan</dt><dd>${tgl(q.dibuat.slice(0, 10))}, ${jam(q.dibuat.slice(11, 16))}</dd><dt>Alasan</dt><dd>${esc(q.alasan)}</dd>` : wajibKabar(d.t) ? '<dt>Kabar</dt><dd>Tidak mengabarkan</dd>' : ''}<dt>Absen masuk</dt><dd>${a ? jam(a.masuk) : 'Belum ada'}</dd>${a ? `<dt>Terlambat</dt><dd>${a.telat ? `${a.telat} menit` : 'Tidak, masih dalam toleransi'}</dd>` : ''}</dl>`,
+        q && !a && d.t >= D.HARI_INI && sama(k.id, D.sayaId) ? `<button class="tb bahaya" data-aksi="batal-telat" data-id="${q.id}">Tidak jadi terlambat</button><button class="tb" data-aksi="ajukan-izin" data-jenis="terlambat" data-t="${d.t}">Ubah</button>` : '');
+    },
+    'batal-telat': async (d) => { await D.batalkanTelat(D.telat.find((x) => sama(x.id, d.id)).id); tutup(); gambar(); kabar('Kabar dibatalkan. Human Growth sudah diberi tahu.'); },
     'ajukan-lembur': () => { const j = D.jadwal(D.HARI_INI); formulir('lembur', `${medan('Tanggal', `<input type="date" name="tanggal" value="${D.HARI_INI}" min="${D.periode.filter((p) => p.status !== 'dikunci').at(-1)?.mulai ?? ''}" max="${D.tambah(D.HARI_INI, 31)}">`)}<div class="dua">${medan('Mulai', `<input type="time" name="mulai" value="${j?.pulang ?? ''}">`)}${medan('Selesai', '<input type="time" name="selesai">')}</div><div class="info" id="hitung" aria-live="polite"></div>${medan('Pekerjaan yang dilembur', '<textarea name="alasan"></textarea>')}`, 'Kirim pengajuan', 'Ajukan lembur'); },
     'sesuaikan-cuti': (d) => { const k = D.orang(d.k), th = +D.HARI_INI.slice(0, 4); formulir('sesuaikan-cuti', `<p>Untuk ${esc(k.nama)}. Penyesuaian tercatat di riwayat saldo dan bisa dilihat karyawan.</p>${medan('Tahun', `<select name="tahun">${opsi([th - 1, th, th + 1].map((t) => [t, `${t} (sisa ${id(D.saldo(k.id, t))} hari)`]), S.rute === 'cuti' ? S.tahun : th)}</select>`)}<div class="dua">${medan('Perubahan', `<select name="arah">${opsi([['1', 'Tambah'], ['-1', 'Kurangi']])}</select>`)}${medan('Jumlah hari', '<input type="number" name="jumlah" min="0.5" max="60" step="0.5" inputmode="decimal">')}</div>${medan('Keterangan', '<textarea name="ket" placeholder="Misalnya cuti yang sudah dipakai sebelum ReTalent"></textarea>')}`, 'Simpan penyesuaian', 'Sesuaikan saldo cuti', `data-k="${k.id}"`); },
     karyawan: (d) => {
@@ -529,8 +605,8 @@
     },
     'baca-lokasi': () => bacaLokasi(),
     'absen-rinci': async (d) => {
-      const k = D.orang(d.k), a = D.absensi.get(D.kunci(k.id, d.t)), dari = (m) => m == null ? '' : `<br><span class="redup kecil">${esc(jarakDari(a, m))}</span>`;
-      buka(tgl(d.t, { weekday: 'long', day: 'numeric', month: 'long' }), `${kartuOrang(k)}<dl class="rinci" style="margin:20px 0"><dt>Masuk</dt><dd>${jam(a.masuk)}${dari(a.jarak)}</dd><dt>Pulang</dt><dd>${jam(a.pulang)}${dari(a.jarakPulang)}</dd>${a.telat ? `<dt>Terlambat</dt><dd>${a.telat} menit</dd>` : ''}${a.akurasi != null ? `<dt>Akurasi GPS</dt><dd>${id(a.akurasi)} m</dd>` : ''}${a.catatan ? `<dt>Catatan</dt><dd>${esc(a.catatan)}</dd>` : ''}${a.sumber === 'aplikasi' ? '' : `<dt>Sumber</dt><dd>${a.sumber === 'impor' ? 'Impor Excel' : 'Koreksi yang disetujui'}</dd>`}</dl><figure class="foto-absen" id="foto-absen"></figure>`,
+      const k = D.orang(d.k), a = D.absensi.get(D.kunci(k.id, d.t)), kabarnya = kabarPada(k.id, d.t), dari = (m) => m == null ? '' : `<br><span class="redup kecil">${esc(jarakDari(a, m))}</span>`;
+      buka(tgl(d.t, { weekday: 'long', day: 'numeric', month: 'long' }), `${kartuOrang(k)}<dl class="rinci" style="margin:20px 0"><dt>Masuk</dt><dd>${jam(a.masuk)}${dari(a.jarak)}</dd><dt>Pulang</dt><dd>${jam(a.pulang)}${dari(a.jarakPulang)}</dd>${a.telat ? `<dt>Terlambat</dt><dd>${a.telat} menit${!kabarnya && wajibKabar(d.t) ? ', tanpa kabar' : ''}</dd>` : ''}${kabarnya ? `<dt>Kabar terlambat</dt><dd>Tiba sekitar ${jam(kabarnya.tiba)}<br><span class="redup kecil">${esc(kabarnya.alasan)}</span></dd>` : ''}${a.akurasi != null ? `<dt>Akurasi GPS</dt><dd>${id(a.akurasi)} m</dd>` : ''}${a.catatan ? `<dt>Catatan</dt><dd>${esc(a.catatan)}</dd>` : ''}${a.sumber === 'aplikasi' ? '' : `<dt>Sumber</dt><dd>${a.sumber === 'impor' ? 'Impor Excel' : 'Koreksi yang disetujui'}</dd>`}</dl><figure class="foto-absen" id="foto-absen"></figure>`,
         a.tinjau && hr() ? `<button class="tb utama" data-aksi="tinjau" data-k="${k.id}" data-t="${d.t}">Terima absen</button>` : a.sumber === 'impor' && bolehPutus(k.id) && !D.periode.some((p) => p.status === 'dikunci' && p.mulai <= d.t && d.t <= p.selesai) ? `<button class="tb bahaya" data-aksi="hapus-absen" data-k="${k.id}" data-t="${d.t}">Hapus absen ini</button>` : '');
       const w = $('#foto-absen'); if (!a.foto) return;
       if (a.foto === 'diganti') { w.innerHTML = '<figcaption>Fotonya sudah tertimpa foto absen berikutnya. Hanya foto terakhir setiap karyawan yang disimpan.</figcaption>'; return; }
@@ -539,7 +615,12 @@
       if (!b) { w.innerHTML = '<figcaption>Foto tidak bisa dimuat.</figcaption>'; return; }
       const i = new Image(); i.alt = `Foto absen ${k.nama}`; i.onload = () => URL.revokeObjectURL(i.src); i.src = URL.createObjectURL(b); w.innerHTML = `<figcaption>Foto saat absen ${a.foto}</figcaption>`; w.prepend(i);
     },
-    'ajukan-izin': () => { formulir('izin', `${medan('Jenis', `<select name="jenis">${opsi(Object.entries(D.jenisIzin).filter(([, j]) => j.aktif !== false).map(([v, j]) => [v, j.nama]))}</select>`)}<div class="dua">${medan('Mulai', '<input type="date" name="mulai">')}${medan('Selesai', '<input type="date" name="selesai">')}</div><div id="separuh" hidden>${medan('Lama', '<select name="setengah"><option value="">Sehari penuh</option><option value="pagi">Setengah hari, pagi</option><option value="siang">Setengah hari, siang</option></select>')}</div><div class="info" id="hitung" aria-live="polite"></div>${medan('Alasan', '<textarea name="alasan"></textarea>')}<div id="lampir" hidden>${medan('Surat atau dokumen', '<input type="file" name="lampiran" accept="image/*,application/pdf">', 'Foto, atau PDF paling besar 2 MB. Hanya Anda dan Human Growth yang bisa membukanya.')}</div>`, 'Kirim pengajuan', 'Ajukan izin'); hitungIzin(); },
+    'ajukan-izin': (d) => {
+      const t = d.t ?? D.rentang(D.HARI_INI, D.tambah(D.HARI_INI, 7)).find((x) => D.jadwal(x) && !D.absensi.has(D.kunci(D.sayaId, x)) && !izinMenutup(D.sayaId, x) && (x > D.HARI_INI || D.jam < D.jadwal(x).pulang)) ?? D.HARI_INI, q = kabarPada(D.sayaId, t);
+      formulir('izin', `${medan('Jenis', `<select name="jenis">${opsi([...Object.entries(D.jenisIzin).filter(([, j]) => j.aktif !== false).map(([v, j]) => [v, j.nama]), ['terlambat', 'Terlambat']], d.jenis)}</select>`)}
+        <div class="formulir" id="tgl-telat" hidden>${medan('Tanggal', `<input type="date" name="tanggal" value="${t}" min="${D.HARI_INI}" max="${D.tambah(D.HARI_INI, 7)}">`)}${medan('Perkiraan jam sampai kantor', `<input type="time" name="tiba" value="${q?.tiba ?? ''}">`)}</div>
+        <div class="dua" id="tgl-izin">${medan('Mulai', '<input type="date" name="mulai">')}${medan('Selesai', '<input type="date" name="selesai">')}</div><div id="separuh" hidden>${medan('Lama', '<select name="setengah"><option value="">Sehari penuh</option><option value="pagi">Setengah hari, pagi</option><option value="siang">Setengah hari, siang</option></select>')}</div><div class="info" id="hitung" aria-live="polite"></div>${medan('Alasan', `<textarea name="alasan">${d.jenis === 'terlambat' ? esc(q?.alasan) : ''}</textarea>`)}<div id="lampir" hidden>${medan('Surat atau dokumen', '<input type="file" name="lampiran" accept="image/*,application/pdf">', 'Foto, atau PDF paling besar 2 MB. Hanya Anda dan Human Growth yang bisa membukanya.')}</div>`, 'Kirim pengajuan', 'Ajukan izin'); hitungIzin();
+    },
     koreksi: (d) => { const t = d.t ?? '', a = D.absensi.get(D.kunci(D.sayaId, t)); formulir('koreksi', `${medan('Tanggal', `<input type="date" name="tanggal" value="${t}" min="${D.periode.filter((p) => p.status !== 'dikunci').at(-1)?.mulai ?? ''}" max="${D.HARI_INI}">`)}<div class="dua">${medan('Jam masuk', `<input type="time" name="masuk" value="${a?.masuk ?? ''}">`)}${medan('Jam pulang', `<input type="time" name="pulang" value="${a?.pulang ?? ''}">`)}</div>${medan('Alasan', '<textarea name="alasan"></textarea>')}`, 'Kirim koreksi', 'Ajukan koreksi absen'); },
     hari: (d) => { const c = sel(saya(), d.t), b = c.teks.split('\n'), bisa = d.t <= D.HARI_INI && per().status !== 'dikunci' && c.kelas !== 'L'; petunjuk.hidden = true; buka(b[0], `<p style="white-space:pre-line">${esc(b.slice(1).join('\n')) || 'Tidak ada catatan.'}</p>`, bisa ? `<button class="tb" data-aksi="koreksi" data-t="${d.t}">Ajukan koreksi</button>` : ''); },
     ekspor: () => {
@@ -641,8 +722,24 @@ unduhCsv(`rekap-${p.nama.toLowerCase().replace(' ', '-')}.csv`, [kolom, ...isi])
     const g = await createImageBitmap(b).catch(() => { throw new Error('Berkas tidak terbaca. Pakai foto JPG atau PNG, atau PDF.'); });
     return kecilkan(g, g.width, g.height, 1600, 900000);
   };
+  // Sama dengan kabari_telat di database; database tetap yang memutuskan
+  const cekKabar = (v) => {
+    if (!v.tanggal) return { salah: '' }; const j = D.jadwal(v.tanggal);
+    if (v.tanggal < D.HARI_INI || v.tanggal > D.tambah(D.HARI_INI, 7)) return { salah: 'Kabar terlambat hanya untuk hari ini sampai 7 hari ke depan.' };
+    if (!j) return { salah: 'Tanggal yang dipilih bukan hari kerja Anda.' };
+    if (D.absensi.has(D.kunci(D.sayaId, v.tanggal))) return { salah: 'Anda sudah absen masuk di tanggal itu.' };
+    if (izinMenutup(D.sayaId, v.tanggal)) return { salah: 'Anda sudah mengajukan izin di tanggal itu.' };
+    if (!v.tiba) return { salah: '', j };
+    if (v.tiba <= j.masuk || v.tiba >= j.pulang) return { j, salah: `Perkiraan jam sampai harus di antara jam masuk dan jam pulang (${jam(j.masuk)}–${jam(j.pulang)}).` };
+    return v.tanggal === D.HARI_INI && v.tiba < D.jam ? { j, salah: 'Perkiraan jam sampai sudah lewat.' } : { j };
+  };
   const hitungIzin = () => {
-    const f = $('#f'), v = Object.fromEntries(new FormData(f)), j = D.jenisIzin[v.jenis]; $('#separuh').hidden = !(v.mulai && v.mulai === v.selesai); $('#lampir').hidden = !j.lampiran;
+    const f = $('#f'), v = Object.fromEntries(new FormData(f)), telat = v.jenis === 'terlambat'; $('#tgl-izin').hidden = telat; $('#tgl-telat').hidden = !telat; $('footer .utama', geser).textContent = telat ? 'Kirim kabar' : 'Kirim pengajuan';
+    if (telat) {
+      const c = cekKabar(v), lama = kabarPada(D.sayaId, v.tanggal); $('#separuh').hidden = $('#lampir').hidden = true; $('#hitung').hidden = false; $('.galat', f).textContent = c.salah ?? '';
+      $('#hitung').textContent = `${lama ? `Mengganti kabar sebelumnya, tiba ${jam(lama.tiba)}. ` : ''}${c.j ? `Jam masuk ${jam(c.j.masuk)}. ` : ''}Langsung diterima Human Growth tanpa menunggu persetujuan. Keterlambatan tetap dihitung dari jam absen.`; return;
+    }
+    const j = D.jenisIzin[v.jenis]; $('#separuh').hidden = !(v.mulai && v.mulai === v.selesai); $('#lampir').hidden = !j.lampiran;
     const c = D.cekIzin(D.sayaId, v); $('.galat', f).textContent = c.salah ?? '';
     $('#hitung').hidden = !(c.hari && c.salah === undefined); $('#hitung').textContent = c.hari && c.salah === undefined ? `${id(c.hari)} hari kerja${c.hari !== .5 && c.kalender !== c.hari ? ` dari ${c.kalender} hari kalender` : ''}.${c.sisa != null ? ` Sisa cuti ${v.mulai.slice(0, 4)} menjadi ${id(c.sisa)} hari.` : !D.fitur('gaji') ? ' Tidak memotong saldo cuti.' : j.gaji ? ' Memotong gaji.' : ' Tidak memotong cuti maupun gaji.'}` : '';
   };
@@ -676,6 +773,7 @@ unduhCsv(`rekap-${p.nama.toLowerCase().replace(' ', '-')}.csv`, [kolom, ...isi])
       return `Absen ${d.jenis} tercatat ${jam(D.absensi.get(D.kunci(D.sayaId, D.HARI_INI))?.[d.jenis])}.`;
     },
     izin: async (v) => {
+      if (v.jenis === 'terlambat') { const c = cekKabar(v); if (c.salah !== undefined) throw new Error(c.salah || 'Isi tanggal dan perkiraan jam sampai.'); await D.kabariTelat({ tanggal: v.tanggal, tiba: v.tiba, alasan: alasanCukup(v.alasan) }); return 'Kabar terkirim ke Human Growth.'; }
       const j = D.jenisIzin[v.jenis], setengah = v.mulai === v.selesai ? v.setengah || null : null, c = D.cekIzin(D.sayaId, { ...v, setengah });
       if (c.salah !== undefined) throw new Error(c.salah || 'Isi tanggal mulai dan selesai.'); const alasan = alasanCukup(v.alasan);
       if (j.lampiran && !v.lampiran?.size) throw new Error(`${j.nama} wajib melampirkan surat.`);
@@ -778,10 +876,10 @@ unduhCsv(`rekap-${p.nama.toLowerCase().replace(' ', '-')}.csv`, [kolom, ...isi])
     if ('saringCentang' in t.dataset) for (const l of t.parentElement.querySelectorAll('label')) l.hidden = !l.textContent.toLowerCase().includes(t.value.trim().toLowerCase());
   });
   document.addEventListener('input', (e) => { if (!('cari' in e.target.dataset)) return; S.cari = e.target.value; const p = e.target.selectionStart; gambar(); const c = $('[data-cari]'); c.focus(); c.setSelectionRange(p, p); });
-  const bacaAlamat = () => { const [r, status] = location.hash.slice(2).split('/'); S.rute = r; if (status) { S.status = status; S.tab = 'pengajuan'; history.replaceState(null, '', '#/' + r); } }; // cuti/dibatalkan = halaman cuti dengan saringan itu
+  const bacaAlamat = () => { const [r, status] = location.hash.slice(2).split('/'); S.rute = r; if (status) { if (status === 'terlambat') { S.tab = status; S.per = kini()?.id; } else { S.status = status; S.tab = 'pengajuan'; } history.replaceState(null, '', '#/' + r); } }; // cuti/dibatalkan = halaman cuti dengan saringan itu
   addEventListener('hashchange', () => { bacaAlamat(); S.cari = ''; S.dep = ''; S.kategori = ''; petunjuk.hidden = true; if (geser.open) tutup(); gambar(); scrollTo(0, 0); });
   // Jam berjalan di halaman absen, dan data disegarkan saat aplikasi dibuka kembali
-  const segarkan = async () => { if (document.hidden || !D.perluSegar || !D.sayaId || geser.open || sibuk || !['saya', 'riwayat', 'izin', 'ringkasan', 'kehadiran', 'cuti', 'pengumuman', 'dokumen', 'saran-masuk'].includes(S.rute) || !D.perluSegar()) return; try { await D.segar(); if (!geser.open) gambar(); } catch { /* sedang luring: tetap tampilkan yang ada */ } };
+  const segarkan = async () => { if (document.hidden || !D.perluSegar || !D.sayaId || geser.open || sibuk || !['saya', 'riwayat', 'izin', 'ringkasan', 'kehadiran', 'cuti', 'lembur', 'pengumuman', 'dokumen', 'saran-masuk'].includes(S.rute) || !D.perluSegar()) return; try { await D.segar(); if (!geser.open) gambar(); } catch { /* sedang luring: tetap tampilkan yang ada */ } };
   document.addEventListener('visibilitychange', segarkan);
   setInterval(() => { const e = $('.absen .jam'); if (e) e.textContent = jam(D.jam); segarkan(); }, 15000);
   if (D.contoh) {

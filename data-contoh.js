@@ -100,7 +100,7 @@
 
   // ── Pengajuan ──
   let nomor = 0;
-  const izin = [], koreksi = [], lembur = [], absensi = new Map(), notifikasi = [], log = [];
+  const izin = [], koreksi = [], lembur = [], telat = [], absensi = new Map(), notifikasi = [], log = [];
   const kunci = (k, t) => k + '|' + t;
   const buatIzin = (k, jenis, mulai, selesai, alasan, status = 'disetujui', setengah = null, dibuat = mulai) => {
     const p = { id: ++nomor, jns: 'izin', k, jenis, mulai, selesai, setengah, hari: setengah ? .5 : hariKerja(mulai, selesai), alasan, status, dibuat, lampiran: jenisIzin[jenis].lampiran ? 'contoh' : null, oleh: status === 'disetujui' ? 2 : null };
@@ -126,14 +126,17 @@
   buatIzin(7, 'cuti', '2026-12-18', '2026-12-18', 'Wisuda adik', 'menunggu', null, '2026-12-15');
   buatIzin(16, 'dokter', '2026-12-14', '2026-12-15', 'Gejala tifus', 'menunggu', null, '2026-12-15');
 
-  const buatLembur = (k, tanggal, mulai, selesai, alasan, status = 'disetujui') => lembur.push({ id: ++nomor, jns: 'lembur', k, tanggal, mulai, selesai, menit: menit(selesai) - menit(mulai), alasan, status, dibuat: tanggal });
+  const buatLembur = (k, tanggal, mulai, selesai, alasan, status = 'disetujui') => lembur.push({ id: ++nomor, jns: 'lembur', k, tanggal, mulai, selesai, menit: menit(selesai) - menit(mulai), alasan, status, dibuat: tanggal, oleh: ['disetujui', 'ditolak'].includes(status) ? 2 : null });
   buatLembur(18, '2026-11-20', '16:00', '19:00', 'Kejar pesanan akhir bulan');
   buatLembur(3, '2026-11-21', '16:00', '18:00', 'Bongkar muat kontainer');
   buatLembur(6, '2026-12-03', '16:00', '18:30', 'Stok opname gudang');
   buatLembur(11, '2026-12-03', '16:00', '18:30', 'Stok opname gudang');
   buatLembur(3, '2026-12-03', '16:00', '18:30', 'Stok opname gudang');
   buatLembur(14, '2026-12-11', '16:00', '20:00', 'Pindah server kasir');
+  buatLembur(18, '2026-12-06', '09:00', '12:00', 'Bongkar muat hari Minggu');
+  buatLembur(12, '2026-12-09', '16:00', '17:00', 'Merapikan arsip', 'ditolak'); lembur.at(-1).catatan = 'Bisa dikerjakan di jam kerja.';
   buatLembur(21, '2026-12-15', '16:00', '18:00', 'Perbaikan mesin filling', 'menunggu');
+  buatLembur(14, '2026-12-15', '16:00', '19:30', 'Pemasangan kabel jaringan lantai 2', 'menunggu');
 
   // ── Absensi ──
   const alpa = new Set(['12|2026-11-05', '6|2026-11-17', '6|2026-12-07', '10|2026-12-12', '16|2026-12-14', '16|2026-12-15']);
@@ -151,6 +154,13 @@
   }
   Object.assign(absensi.get(kunci(18, HARI_INI)), { jarak: 412, tinjau: true, catatan: 'Ambil bahan baku di pemasok dulu' });
   koreksi.push({ id: ++nomor, jns: 'koreksi', k: 19, tanggal: '2026-12-14', masuk: absensi.get('19|2026-12-14').masuk, pulang: '16:10', alasan: 'Lupa absen pulang, HP habis baterai', status: 'menunggu', dibuat: '2026-12-15' });
+
+  // Kabar terlambat: sebagian yang terlambat sudah mengabarkan, sebagian belum
+  const buatTelat = (k, tanggal, tiba, alasan, dibuat) => telat.push({ id: ++nomor, k, tanggal, tiba, alasan, dibuat });
+  [...absensi.values()].filter((a) => a.telat && a.tanggal >= '2026-11-26').forEach((a, i) => { if (i % 3) buatTelat(a.k, a.tanggal, jamDari(Math.ceil(menit(a.masuk) / 15) * 15), ['Ban motor bocor', 'Mengantar anak ke sekolah', 'Jalan utama ditutup', 'Kontrol ke puskesmas'][i % 4], `${a.tanggal} 07:${10 + i % 40}`); });
+  buatTelat(10, HARI_INI, '08:45', 'Ban motor bocor, masih di bengkel', HARI_INI + ' 07:20');
+  buatTelat(12, HARI_INI, '09:30', 'Ambil hasil lab di rumah sakit', tambah(HARI_INI, -1) + ' 16:05');
+  buatTelat(20, tambah(HARI_INI, 1), '10:00', 'Mengurus SIM yang habis masa berlakunya', HARI_INI + ' 07:55');
 
   // ── Lembar & rekap (sama dengan app.lembar dan app.rekap) ──
   const kode = (k, t) => {
@@ -218,7 +228,13 @@
     else if (disetujui) karyawan.filter((k) => k.aktif && k.peran !== 'karyawan' && k.id !== p.k).forEach((k) => beriTahu(k.id, `${nama} dibatalkan`, `${orang(p.k).nama} membatalkan izinnya untuk ${tgl}.`, 'cuti/dibatalkan'));
   };
   const ajukanLembur = (f) => { buatLembur(sayaId, f.tanggal, f.mulai, f.selesai, f.alasan, 'menunggu'); };
-  const batalkanLembur = (id) => { lembur.find((x) => String(x.id) === String(id)).status = 'dibatalkan'; };
+  const batalkanLembur = (id) => { const l = lembur.find((x) => String(x.id) === String(id)); l.status = 'dibatalkan'; if (l.k !== sayaId) beriTahu(l.k, 'Lembur dibatalkan', `Human Growth membatalkan lembur Anda untuk ${l.tanggal.split('-').reverse().join('-')}.`, 'riwayat'); };
+  const keHr = (dari, judul, isi) => karyawan.filter((k) => k.aktif && k.peran !== 'karyawan' && k.id !== dari).forEach((k) => beriTahu(k.id, judul, isi, 'cuti/terlambat'));
+  const kabariTelat = (f) => {
+    const lama = telat.find((q) => q.k === sayaId && q.tanggal === f.tanggal); if (lama) Object.assign(lama, { tiba: f.tiba, alasan: f.alasan }); else buatTelat(sayaId, f.tanggal, f.tiba, f.alasan, `${HARI_INI} ${jam}`);
+    keHr(sayaId, `${orang(sayaId).nama} ${lama ? 'mengubah perkiraan jam sampai' : 'akan terlambat'}`, `Sampai sekitar ${f.tiba.replace(':', '.')} pada ${f.tanggal.split('-').reverse().join('-')}. ${f.alasan}`);
+  };
+  const batalkanTelat = (id) => { const [q] = telat.splice(telat.findIndex((x) => x.id === id), 1); keHr(sayaId, `${orang(q.k).nama} tidak jadi terlambat`, `Untuk ${q.tanggal.split('-').reverse().join('-')}.`); };
   const sesuaikanCuti = (k, tahun, jumlah, ket) => { if (k === sayaId && orang(k).peran !== 'super_admin') gagal('Anda tidak bisa memutuskan pengajuan sendiri.'); catatCuti(k, HARI_INI, 'penyesuaian', jumlah, ket); mutasi.at(-1).tahun = tahun; catat(`Saldo cuti ${orang(k).nama}`, null, `${jumlah > 0 ? '+' : ''}${jumlah} hari: ${ket}`); };
   const ajukanKoreksi = (f) => {
     const k = sayaId;
@@ -395,6 +411,6 @@
     departemen, jabatan, versiJadwal, simpanKaryawan, imporKaryawan, aktifkan, buatAkun, simpanProfil, gantiSandi, simpanDepartemen, simpanJabatan, simpanLokasi, simpanJadwal, tambahLibur, hapusLibur, simpanAturan, simpanPengumuman, tarikPengumuman, bacaPengumuman, simpanAset, serahkanAset, kembalikanAset, imporAbsensi, hapusAbsenImpor,
     HARI_INI, get jam() { return jam; }, set jam(v) { jam = v; }, tambah, hariKe, rentang, menit, periode, libur, lokasi, jenisIzin, aturan, atur, KOMPONEN,
     karyawan, orang, mutasi, saldo, dapatCuti, jadwal, hariKerja, izin, koreksi, lembur, absensi, kunci, kode, rekap, gaji, tunggu, tinjau, cekTelat,
-    bacaNotifikasi: () => notifikasi.forEach((n) => { if (n.k === sayaId) n.dibaca = true; }), cekIzin, ajukanIzin, batalkanIzin, ajukanLembur, batalkanLembur, sesuaikanCuti, masaKerja: 12, surat: async () => null, ajukanKoreksi, putuskan, absen, foto: async () => null, fotoWajib: true, gpsMaks: 150, tandaiDitinjau, ubahPeran, nonaktifkan, pengumuman, aset, log, notifikasi,
+    bacaNotifikasi: () => notifikasi.forEach((n) => { if (n.k === sayaId) n.dibaca = true; }), cekIzin, ajukanIzin, batalkanIzin, ajukanLembur, batalkanLembur, telat, kabariTelat, batalkanTelat, sesuaikanCuti, masaKerja: 12, surat: async () => null, ajukanKoreksi, putuskan, absen, foto: async () => null, fotoWajib: true, gpsMaks: 150, tandaiDitinjau, ubahPeran, nonaktifkan, pengumuman, aset, log, notifikasi,
   };
 })();
