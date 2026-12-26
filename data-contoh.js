@@ -118,6 +118,9 @@
   buatIzin(20, 'sakit', '2026-12-09', '2026-12-09', 'Kurang enak badan', 'disetujui', null, '2026-12-09');
   buatIzin(17, 'cuti', '2026-12-15', '2026-12-17', 'Liburan keluarga', 'disetujui', null, '2026-12-05');
   buatIzin(22, 'dokter', '2026-12-16', '2026-12-17', 'Tifus, surat terlampir', 'disetujui', null, '2026-12-15');
+  buatIzin(14, 'cuti', '2026-12-16', '2026-12-16', 'Mengurus KTP', 'disetujui', 'siang', '2026-12-14');
+  buatIzin(21, 'izin', '2026-12-16', '2026-12-16', 'Mengantar anak imunisasi', 'disetujui', 'pagi', '2026-12-15');
+  buatIzin(6, 'sakit', '2026-12-16', '2026-12-16', 'Demam sejak semalam', 'menunggu', null, '2026-12-16');
   buatIzin(3, 'izin', '2026-12-03', '2026-12-03', 'Urusan bank', 'ditolak', null, '2026-12-02').catatan = 'Bertepatan dengan stok opname.';
   buatIzin(11, 'cuti', '2026-12-28', '2026-12-31', 'Pulang kampung akhir tahun', 'menunggu', null, '2026-12-14');
   buatIzin(7, 'cuti', '2026-12-18', '2026-12-18', 'Wisuda adik', 'menunggu', null, '2026-12-15');
@@ -308,13 +311,14 @@
   const hapusLibur = (t) => { const i = libur.findIndex((l) => l.tanggal === t); catat(`Hari libur ${libur[i].nama}`, null, 'dihapus'); libur.splice(i, 1); };
   const simpanAturan = (isi) => { for (const [k, v] of Object.entries(isi)) { const a = aturan.find((x) => x.kunci === k); catat(a.nama, String(a.nilai), String(v)); a.nilai = v; } };
   const PENGUMUMAN = { // sama bentuknya dengan data_pendukung di database
-    get untuk() { return departemen.find((d) => String(d.id) === String(this.departemen))?.nama ?? 'Semua karyawan'; }, get tayang() { return !this.ditarik && (!this.sampai || HARI_INI <= this.sampai); },
-    get untukSaya() { return !this.departemen || orang(sayaId).departemen === this.untuk; }, get sudah() { return this.pembaca.includes(sayaId); },
+    menuju(k) { return this.tujuan === 'semua' || (this.tujuan === 'departemen' ? this.departemen.some((d) => String(d) === String(idDep(k.departemen))) : this.karyawan.some((x) => String(x) === String(k.id))); }, get tayang() { return !this.ditarik && (!this.sampai || HARI_INI <= this.sampai); },
+    get untukSaya() { return this.menuju(orang(sayaId)); }, get sudah() { return this.pembaca.includes(sayaId); },
   };
-  const buatPengumuman = (o) => Object.defineProperties({ id: ++nomor, tanggal: HARI_INI, sampai: null, departemen: null, lampiran: null, ditarik: false, pembaca: [], ...o }, Object.getOwnPropertyDescriptors(PENGUMUMAN));
+  const buatPengumuman = (o) => Object.defineProperties({ id: ++nomor, tanggal: HARI_INI, sampai: null, tujuan: 'semua', departemen: null, karyawan: null, lampiran: null, ditarik: false, pembaca: [], ...o }, Object.getOwnPropertyDescriptors(PENGUMUMAN));
   const simpanPengumuman = (id, f) => {
-    let p = pengumuman.find((x) => x.id === id); const isi = { judul: f.judul, isi: f.isi, departemen: f.departemen || null, sampai: f.sampai || null };
-    if (p) Object.assign(p, isi, { ditarik: false }, f.lepas ? { lampiran: null } : {}); else { p = buatPengumuman(isi); pengumuman.unshift(p); karyawan.filter((k) => k.aktif && k.id !== sayaId && (!p.departemen || k.departemen === p.untuk)).forEach((k) => beriTahu(k.id, 'Pengumuman baru', p.judul, 'saya')); }
+    let p = pengumuman.find((x) => x.id === id); const isi = { judul: f.judul, isi: f.isi, tujuan: f.tujuan, departemen: f.departemen, karyawan: f.karyawan, sampai: f.sampai || null }, sudah = p ? karyawan.filter((k) => p.menuju(k)) : [];
+    if (p) Object.assign(p, isi, { ditarik: false }, f.lepas ? { lampiran: null } : {}); else { p = buatPengumuman(isi); pengumuman.unshift(p); }
+    karyawan.filter((k) => k.aktif && k.id !== sayaId && p.menuju(k) && !sudah.includes(k)).forEach((k) => beriTahu(k.id, 'Pengumuman baru', p.judul, 'saya'));
     catat(`Pengumuman ${p.judul}`, null, id ? 'diubah' : 'diterbitkan');
   };
   const tarikPengumuman = (id) => { const p = pengumuman.find((x) => x.id === id); p.ditarik = true; p.sampai = HARI_INI; catat(`Pengumuman ${p.judul}`, null, 'ditarik'); };
@@ -356,7 +360,22 @@
     ['Stok opname akhir tahun', 'Stok opname gudang dilakukan Sabtu, 19 Desember. Tim Operations masuk pukul 07.00 dan absen seperti biasa di titik Gudang.', 'Operations', '2026-12-14', '2026-12-19', 5],
     ['Libur Natal dan penutupan periode', 'Kantor libur Jumat, 25 Desember. Koreksi absen dan lembur periode Desember paling lambat diajukan Kamis, 24 Desember.', null, '2026-12-10', '2026-12-25', 21],
     ['Kajian rutin pekan kedua', 'Kajian rutin diadakan Jumat setelah salat Jumat di musala kantor pusat. Karyawan remote dapat mengikuti lewat tautan yang dibagikan di grup.', null, '2026-12-08', '2026-12-11', 23],
-  ].map(([judul, isi, dep, tanggal, sampai, dibaca]) => buatPengumuman({ judul, isi, tanggal, sampai, departemen: dep && idDep(dep), pembaca: karyawan.filter((k) => k.aktif && k.id !== 3 && (!dep || k.departemen === dep)).slice(0, dibaca).map((k) => k.id) }));
+  ].map(([judul, isi, dep, tanggal, sampai, dibaca]) => buatPengumuman({ judul, isi, tanggal, sampai, tujuan: dep ? 'departemen' : 'semua', departemen: dep && [idDep(dep)], pembaca: karyawan.filter((k) => k.aktif && k.id !== 3 && (!dep || k.departemen === dep)).slice(0, dibaca).map((k) => k.id) }));
+  const kategori = ['Training', 'SOP', 'E-Book'].map((nama, i) => ({ id: i + 1, nama }));
+  const dokumen = [
+    [2, 'SOP penerimaan barang', 'Berlaku untuk gudang dan kurir.', false], [2, 'WI pengoperasian mesin kemas', '', false], [1, 'Materi orientasi karyawan baru', 'Slide dan rekaman sesi pertama.', false],
+    [1, 'Pelatihan layanan pelanggan', '', false], [3, 'Panduan komunikasi tim', '', false], [2, 'SOP penilaian kinerja', 'Dipakai saat evaluasi tahunan.', true],
+  ].map(([kat, judul, ket, khususHr], i) => ({ id: ++nomor, kategori: kat, judul, ket, khususHr, tautan: `https://drive.google.com/file/d/contoh-${i + 1}/view`, tanggal: '2026-12-01' }));
+  const simpanDokumen = (id, f) => { const d = dokumen.find((x) => x.id === id); if (d) Object.assign(d, f); else dokumen.push({ id: ++nomor, tanggal: HARI_INI, ...f }); dokumen.sort((a, b) => a.judul.localeCompare(b.judul)); catat(`Dokumen ${f.judul}`, null, d ? 'diubah' : 'ditambahkan'); };
+  const hapusDokumen = (id) => { const i = dokumen.findIndex((x) => x.id === id); catat(`Dokumen ${dokumen[i].judul}`, null, 'dihapus'); dokumen.splice(i, 1); };
+  const simpanKategori = (id, nama) => { const g = kategori.find((x) => x.id === id); if (g) g.nama = nama; else kategori.push({ id: ++nomor, nama }); catat(`Kategori dokumen ${nama}`, null, g ? 'diubah' : 'ditambahkan'); };
+  const hapusKategori = (id) => { const i = kategori.findIndex((x) => x.id === id); catat(`Kategori dokumen ${kategori[i].nama}`, null, 'dihapus'); kategori.splice(i, 1); };
+  const semuaSaran = [
+    ['saran', 'Lampu di lorong gudang sebaiknya ditambah. Sore hari sudah terlalu gelap untuk membaca label.', '2026-12-15', false], ['keluhan', 'Jadwal piket kebersihan pantri sering tidak dijalankan.', '2026-12-11', false],
+    ['pelanggaran', 'Ada data penilaian yang dibicarakan di luar tim Human Growth.', '2026-12-14', true],
+  ].map(([jenis, isi, tanggal, superSaja]) => ({ id: ++nomor, jenis, isi, tanggal, superSaja, selesai: false, catatan: null, oleh: null, ditangani: null }));
+  const kirimSaran = async (f) => { semuaSaran.unshift({ id: ++nomor, ...f, tanggal: HARI_INI, selesai: false, catatan: null, oleh: null, ditangani: null }); };
+  const tanganiSaran = (id, selesai, catatan) => { Object.assign(semuaSaran.find((r) => r.id === id), { selesai, catatan, oleh: sayaId, ditangani: HARI_INI }); };
   const aset = [
     ['LPT-004', 'Laptop 14 inci', 'baik', 5, '2024-02-12'], ['LPT-007', 'Laptop 15 inci', 'baik', 14, '2025-01-20'], ['KMR-001', 'Kamera mirrorless', 'baik', 7, '2024-06-10'],
     ['MTR-002', 'Motor operasional', 'baik', 3, '2025-01-06'], ['LPT-002', 'Laptop 14 inci', 'rusak', null, null], ['TBL-001', 'Tablet kasir', 'baik', 20, '2025-08-04'],
@@ -370,6 +389,8 @@
   beriTahu(3, 'Pengumuman baru', 'Stok opname akhir tahun', 'saya');
 
   window.Data = {
+    get dokumen() { return dokumen.filter((d) => !d.khususHr || orang(sayaId).peran !== 'karyawan'); }, kategori, simpanDokumen, hapusDokumen, simpanKategori, hapusKategori, kirimSaran, tanganiSaran,
+    get saran() { const p = orang(sayaId).peran; return p === 'karyawan' ? [] : semuaSaran.filter((r) => !r.superSaja || p === 'super_admin'); },
     contoh: true, fitur: (n) => !['gaji', 'slip'].includes(n), /* gaji belum dipakai */ mulai: async () => true, masuk: async () => true, keluar: async () => {}, get sayaId() { return sayaId; }, set sayaId(v) { sayaId = v; }, get rekan() { return karyawan.filter((k) => k.aktif); }, get posisi() { return [...new Set(karyawan.map((k) => k.posisi).filter(Boolean))].sort(); },
     departemen, jabatan, versiJadwal, simpanKaryawan, imporKaryawan, aktifkan, buatAkun, simpanProfil, gantiSandi, simpanDepartemen, simpanJabatan, simpanLokasi, simpanJadwal, tambahLibur, hapusLibur, simpanAturan, simpanPengumuman, tarikPengumuman, bacaPengumuman, simpanAset, serahkanAset, kembalikanAset, imporAbsensi, hapusAbsenImpor,
     HARI_INI, get jam() { return jam; }, set jam(v) { jam = v; }, tambah, hariKe, rentang, menit, periode, libur, lokasi, jenisIzin, aturan, atur, KOMPONEN,
