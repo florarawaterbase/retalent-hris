@@ -82,15 +82,17 @@
 
   // ── Buku besar cuti ──
   const mutasi = [];
-  const catatCuti = (k, tanggal, jenis, jumlah, ket) => mutasi.push({ k, tanggal, jenis, jumlah, ket });
+  const catatCuti = (k, tanggal, jenis, jumlah, ket, p) => mutasi.push({ id: mutasi.length + 1, k, tanggal, tahun: +(p?.mulai ?? tanggal).slice(0, 4), jenis, jumlah, ket, mulai: p?.mulai ?? null, selesai: p?.selesai ?? null });
   karyawan.forEach((k, i) => {
     if (k.ikatan === 'magang' || tambah(k.masuk, 365) > HARI_INI) return;
     catatCuti(k.id, '2026-01-01', 'jatah', 12, 'Jatah cuti 2026');
     if (baris[i][9]) catatCuti(k.id, '2026-08-31', 'pemakaian', -baris[i][9], 'Cuti Januari–Agustus');
+    catatCuti(k.id, '2026-12-01', 'jatah', 12, 'Jatah cuti 2027'); mutasi.at(-1).tahun = 2027;
   });
   catatCuti(21, '2026-09-01', 'penyesuaian', 5, 'Tambahan dari manajemen');
-  const saldo = (k) => mutasi.filter((m) => m.k === k).reduce((s, m) => s + m.jumlah, 0);
-  const dapatCuti = (k) => mutasi.some((m) => m.k === k && m.jenis === 'jatah');
+  const mutasiTahun = (k, tahun) => mutasi.filter((m) => m.k === k && m.tahun === +tahun);
+  const saldo = (k, tahun = 2026) => mutasiTahun(k, tahun).reduce((s, m) => s + m.jumlah, 0);
+  const dapatCuti = (k, tahun = 2026) => mutasiTahun(k, tahun).length > 0;
 
   // ── Jadwal ──
   const jadwal = (t) => window.Waktu.jadwal(t, versiJadwal, libur);
@@ -101,9 +103,9 @@
   const izin = [], koreksi = [], lembur = [], absensi = new Map(), notifikasi = [], log = [];
   const kunci = (k, t) => k + '|' + t;
   const buatIzin = (k, jenis, mulai, selesai, alasan, status = 'disetujui', setengah = null, dibuat = mulai) => {
-    const p = { id: ++nomor, jns: 'izin', k, jenis, mulai, selesai, setengah, hari: setengah ? .5 : hariKerja(mulai, selesai), alasan, status, dibuat, lampiran: jenisIzin[jenis].lampiran, oleh: status === 'disetujui' ? 2 : null };
+    const p = { id: ++nomor, jns: 'izin', k, jenis, mulai, selesai, setengah, hari: setengah ? .5 : hariKerja(mulai, selesai), alasan, status, dibuat, lampiran: jenisIzin[jenis].lampiran ? 'contoh' : null, oleh: status === 'disetujui' ? 2 : null };
     izin.push(p);
-    if (status === 'disetujui' && jenisIzin[jenis].saldo) catatCuti(k, dibuat, 'pemakaian', -p.hari, 'Cuti ' + mulai);
+    if (status === 'disetujui' && jenisIzin[jenis].saldo) catatCuti(k, dibuat, 'pemakaian', -p.hari, 'Cuti tahunan', p);
     return p;
   };
   buatIzin(13, 'cuti', '2026-11-02', '2026-11-03', 'Acara keluarga di luar kota');
@@ -158,7 +160,7 @@
     return { ...dasar, kode: t > HARI_INI ? '-' : t === HARI_INI ? 'B' : 'A' };
   };
   const rekap = (k, per) => {
-    const r = { hariKerja: 0, hadir: 0, terlambat: 0, dokter: 0, cuti: 0, izin: 0, dipotong: 0, alpa: 0, menitLembur: 0, sisaCuti: dapatCuti(k.id) ? saldo(k.id) : null };
+    const r = { hariKerja: 0, hadir: 0, terlambat: 0, dokter: 0, cuti: 0, izin: 0, dipotong: 0, alpa: 0, menitLembur: 0, sisaCuti: dapatCuti(k.id, per.selesai.slice(0, 4)) ? saldo(k.id, per.selesai.slice(0, 4)) : null };
     for (const t of rentang(per.mulai, per.selesai)) {
       const x = kode(k, t); if (!x.kode) continue;
       if (x.kerja) r.hariKerja++;
@@ -202,25 +204,16 @@
   const tunggu = () => [...izin, ...koreksi, ...lembur].filter((p) => p.status === 'menunggu').sort((a, b) => a.dibuat < b.dibuat ? -1 : 1);
   const tinjau = () => [...absensi.values()].filter((a) => a.tinjau);
 
-  const cekIzin = (k, f) => {
-    const j = jenisIzin[f.jenis]; if (!j) return { salah: 'Pilih jenis izin.' };
-    if (!f.mulai || !f.selesai) return { salah: '' };
-    if (f.selesai < f.mulai) return { salah: 'Tanggal selesai harus sama atau setelah tanggal mulai.' };
-    if (f.mulai < tambah(HARI_INI, -j.mundur)) return { salah: j.mundur ? `${j.nama} paling lambat diajukan ${j.mundur} hari setelahnya.` : `${j.nama} harus diajukan sebelum tanggalnya lewat.` };
-    if (f.mulai.slice(0, 4) !== f.selesai.slice(0, 4)) return { salah: 'Pengajuan lintas tahun harus dipisah per tahun.' };
-    const kerja = hariKerja(f.mulai, f.selesai); if (!kerja) return { salah: 'Tanggal yang dipilih bukan hari kerja Anda.' };
-    const hari = f.setengah && f.mulai === f.selesai ? .5 : kerja, kalender = rentang(f.mulai, f.selesai).length;
-    if (izin.some((p) => p.k === k && ['menunggu', 'disetujui'].includes(p.status) && p.mulai <= f.selesai && f.mulai <= p.selesai)) return { hari, kalender, salah: 'Anda sudah punya pengajuan di tanggal tersebut.' };
-    const sisa = saldo(k) - izin.filter((p) => p.k === k && p.status === 'menunggu' && jenisIzin[p.jenis].saldo).reduce((s, p) => s + p.hari, 0);
-    if (j.saldo && sisa < hari) return { hari, kalender, sisa, salah: `Sisa cuti Anda ${sisa.toLocaleString('id-ID')} hari, pengajuan ini butuh ${hari.toLocaleString('id-ID')} hari.` };
-    return { hari, kalender, sisa: j.saldo ? sisa - hari : null };
+  const cekIzin = (k, f) => window.Waktu.cekIzin(window.Data, k, f);
+  const ajukanIzin = (f) => { const c = cekIzin(sayaId, f); if (c.salah !== undefined) gagal(c.salah); buatIzin(sayaId, f.jenis, f.mulai, f.selesai, f.alasan, 'menunggu', f.setengah, HARI_INI); };
+  const batalkanIzin = (id) => {
+    const p = izin.find((x) => String(x.id) === String(id));
+    if (p.status === 'disetujui' && jenisIzin[p.jenis].saldo) catatCuti(p.k, HARI_INI, 'pembatalan', p.hari, 'Cuti dibatalkan', p);
+    p.status = 'dibatalkan'; catat(`${jenisIzin[p.jenis].nama} ${orang(p.k).nama}`, null, 'dibatalkan'); if (p.k !== sayaId) beriTahu(p.k, `${jenisIzin[p.jenis].nama} dibatalkan`, 'Human Growth membatalkan izin Anda.', 'izin');
   };
-  const ajukanIzin = (k, f) => {
-    const c = cekIzin(k, f); if (c.salah !== undefined) gagal(c.salah || 'Lengkapi tanggalnya.');
-    if ((f.alasan ?? '').trim().length < 5) gagal('Tulis alasan, minimal 5 huruf.');
-    if (jenisIzin[f.jenis].lampiran && !f.lampiran) gagal(jenisIzin[f.jenis].nama + ' wajib melampirkan dokumen.');
-    return buatIzin(k, f.jenis, f.mulai, f.selesai, f.alasan.trim(), 'menunggu', c.hari === .5 ? f.setengah : null, HARI_INI);
-  };
+  const ajukanLembur = (f) => { buatLembur(sayaId, f.tanggal, f.mulai, f.selesai, f.alasan, 'menunggu'); };
+  const batalkanLembur = (id) => { lembur.find((x) => String(x.id) === String(id)).status = 'dibatalkan'; };
+  const sesuaikanCuti = (k, tahun, jumlah, ket) => { if (k === sayaId && orang(k).peran !== 'super_admin') gagal('Anda tidak bisa memutuskan pengajuan sendiri.'); catatCuti(k, HARI_INI, 'penyesuaian', jumlah, ket); mutasi.at(-1).tahun = tahun; catat(`Saldo cuti ${orang(k).nama}`, null, `${jumlah > 0 ? '+' : ''}${jumlah} hari: ${ket}`); };
   const ajukanKoreksi = (f) => {
     const k = sayaId;
     if (periode.some((p) => p.status === 'dikunci' && p.mulai <= f.tanggal && f.tanggal <= p.selesai)) gagal('Periode untuk tanggal ini sudah dikunci.');
@@ -233,7 +226,7 @@
     if (!setuju && (catatan ?? '').trim().length < 5) gagal('Tulis alasan penolakan, minimal 5 huruf.');
     if (p.k === oleh && orang(oleh).peran !== 'super_admin') gagal('Anda tidak bisa memutuskan pengajuan sendiri.');
     p.status = setuju ? 'disetujui' : 'ditolak'; p.catatan = catatan; p.oleh = oleh;
-    if (setuju && p.jns === 'izin') { if (jenisIzin[p.jenis].saldo) catatCuti(p.k, HARI_INI, 'pemakaian', -p.hari, 'Cuti ' + p.mulai); }
+    if (setuju && p.jns === 'izin') { if (jenisIzin[p.jenis].saldo) catatCuti(p.k, HARI_INI, 'pemakaian', -p.hari, 'Cuti tahunan', p); }
     if (setuju && p.jns === 'koreksi') simpanAbsen(p.k, p.tanggal, p.masuk, p.pulang || null, { sumber: 'koreksi', catatan: p.alasan });
     const nama = { izin: 'Izin', koreksi: 'Koreksi absen', lembur: 'Lembur' }[p.jns];
     beriTahu(p.k, `${nama} ${p.status}`, catatan || `Pengajuan Anda ${p.status}.`, p.jns === 'izin' ? 'izin' : 'riwayat');
@@ -339,6 +332,6 @@
     departemen, jabatan, versiJadwal, simpanKaryawan, imporKaryawan, aktifkan, buatAkun, simpanProfil, gantiSandi, simpanDepartemen, simpanJabatan, simpanLokasi, simpanJadwal, tambahLibur, hapusLibur, simpanAturan, tambahPengumuman, kembalikanAset,
     HARI_INI, get jam() { return jam; }, set jam(v) { jam = v; }, tambah, hariKe, rentang, menit, periode, libur, lokasi, jenisIzin, aturan, atur, KOMPONEN,
     karyawan, orang, mutasi, saldo, dapatCuti, jadwal, hariKerja, izin, koreksi, lembur, absensi, kunci, kode, rekap, gaji, tunggu, tinjau, cekTelat,
-    bacaNotifikasi: () => notifikasi.forEach((n) => { if (n.k === sayaId) n.dibaca = true; }), cekIzin, ajukanIzin, ajukanKoreksi, putuskan, absen, foto: async () => null, fotoWajib: true, gpsMaks: 150, tandaiDitinjau, ubahPeran, nonaktifkan, pengumuman, aset, log, notifikasi,
+    bacaNotifikasi: () => notifikasi.forEach((n) => { if (n.k === sayaId) n.dibaca = true; }), cekIzin, ajukanIzin, batalkanIzin, ajukanLembur, batalkanLembur, sesuaikanCuti, masaKerja: 12, surat: async () => null, ajukanKoreksi, putuskan, absen, foto: async () => null, fotoWajib: true, gpsMaks: 150, tandaiDitinjau, ubahPeran, nonaktifkan, pengumuman, aset, log, notifikasi,
   };
 })();
