@@ -203,6 +203,12 @@ td.L { background: var(--dasar); }
 .absen .waktu { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--garis); border-radius: var(--r); }
 .absen .waktu div { padding: 12px; } .absen .waktu div + div { border-left: 1px solid var(--garis); }
 .absen .waktu b { display: block; font-size: 20px; font-weight: 600; }
+.kamera { aspect-ratio: 4 / 3; overflow: hidden; display: grid; place-items: center; border-radius: var(--r); background: var(--dasar); color: var(--tinta-2); font-size: 14px; }
+.kamera[hidden] { display: none; }
+.kamera video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); } /* pratinjau seperti cermin; foto yang dikirim tidak dibalik */
+.foto-absen { margin: 0; }
+.foto-absen img { display: block; width: 100%; border-radius: var(--r); background: var(--dasar); }
+.foto-absen figcaption { padding-top: 8px; font-size: 14px; color: var(--tinta-2); }
 .tiga { display: grid; grid-template-columns: repeat(3, 1fr); }
 .tiga div { padding: 16px 20px; } .tiga div + div { border-left: 1px solid var(--garis); }
 .tiga b { display: block; font-size: 24px; font-weight: 600; line-height: 1.2; }

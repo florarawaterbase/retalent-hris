@@ -8,10 +8,7 @@
   let jam = '08:12', sayaId = 2; // siapa yang sedang masuk
 
   // ── Tanggal ──
-  const tambah = (iso, n) => { const d = new Date(iso + 'T12:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-  const hariKe = (iso) => new Date(iso + 'T12:00Z').getUTCDay() || 7; // 1 Senin … 7 Minggu
-  const rentang = (a, b) => { const r = []; for (let d = a; d <= b; d = tambah(d, 1)) r.push(d); return r; };
-  const menit = (j) => +j.slice(0, 2) * 60 + +j.slice(3, 5);
+  const { tambah, hariKe, rentang, menit } = window.Waktu;
   const jamDari = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 
   // Acak yang selalu sama setiap dibuka
@@ -39,8 +36,9 @@
     { kunci: 'cuti_jatah_hari', nama: 'Jatah cuti tahunan', nilai: 12, satuan: 'hari' },
     { kunci: 'cuti_masa_kerja_bulan', nama: 'Masa kerja sebelum dapat jatah cuti', nilai: 12, satuan: 'bulan', tanya: true },
     { kunci: 'lembur_tarif_per_jam', nama: 'Tarif lembur per jam (0 = rumus 1/173 upah)', nilai: 0, satuan: 'rupiah', tanya: true },
-    { kunci: 'gps_akurasi_maks_m', nama: 'Batas akurasi GPS sebelum wajib foto', nilai: 150, satuan: 'meter' },
-    { kunci: 'foto_absen_hapus_hari', nama: 'Foto absen dihapus setelah', nilai: 180, satuan: 'hari' },
+    { kunci: 'gps_akurasi_maks_m', nama: 'Batas akurasi GPS sebelum perlu alasan', nilai: 150, satuan: 'meter' },
+    { kunci: 'foto_absen_wajib', nama: 'Foto wajib di setiap absen', nilai: 1, satuan: '', jenis: 'pilihan' },
+    { kunci: 'absen_mulai', nama: 'Absen mulai dipakai', nilai: '2025-01-01', satuan: '', jenis: 'tanggal' },
   ];
   const atur = (k) => aturan.find((a) => a.kunci === k).nilai;
 
@@ -95,10 +93,7 @@
   const dapatCuti = (k) => mutasi.some((m) => m.k === k && m.jenis === 'jatah');
 
   // ── Jadwal ──
-  const jadwal = (t) => {
-    const v = versiJadwal.filter((x) => x.mulai <= t).at(-1), h = v?.hari[hariKe(t)];
-    return !h || libur.some((l) => l.tanggal === t) ? null : { masuk: h[0], pulang: h[1], toleransi: v.toleransi };
-  };
+  const jadwal = (t) => window.Waktu.jadwal(t, versiJadwal, libur);
   const hariKerja = (a, b) => rentang(a, b).filter(jadwal).length;
 
   // ── Pengajuan ──
@@ -140,7 +135,7 @@
   const lupaPulang = new Set(['19|2026-12-14', '21|2026-12-09', '7|2026-11-11']);
   const belumHariIni = [3, 6, 10, 12, 21];
   const izinPada = (k, t) => izin.find((p) => p.k === k && p.status === 'disetujui' && p.mulai <= t && t <= p.selesai);
-  const terlambat = (t, j, k) => { const w = jadwal(t); if (!w || izinPada(k, t)?.setengah === 'pagi') return 0; const n = menit(j) - menit(w.masuk); return n > w.toleransi ? n : 0; };
+  const terlambat = (t, j, k) => izinPada(k, t)?.setengah === 'pagi' ? 0 : window.Waktu.terlambat(j, jadwal(t));
   const simpanAbsen = (k, t, masuk, pulang, lain = {}) => absensi.set(kunci(k, t), { k, tanggal: t, masuk, pulang, telat: terlambat(t, masuk, k), jarak: orang(k).mode === 'kantor' ? 8 + Math.floor(acak() * 60) : null, tinjau: false, sumber: 'aplikasi', ...lain });
   for (const k of karyawan) for (const t of rentang('2026-10-26', HARI_INI)) {
     const w = jadwal(t), p = izinPada(k.id, t), r = acak(), r2 = acak();
@@ -226,14 +221,11 @@
     if (jenisIzin[f.jenis].lampiran && !f.lampiran) gagal(jenisIzin[f.jenis].nama + ' wajib melampirkan dokumen.');
     return buatIzin(k, f.jenis, f.mulai, f.selesai, f.alasan.trim(), 'menunggu', c.hari === .5 ? f.setengah : null, HARI_INI);
   };
-  const ajukanKoreksi = (k, f) => {
-    if (!f.tanggal || f.tanggal > HARI_INI) gagal('Koreksi hanya untuk hari ini atau sebelumnya.');
+  const ajukanKoreksi = (f) => {
+    const k = sayaId;
     if (periode.some((p) => p.status === 'dikunci' && p.mulai <= f.tanggal && f.tanggal <= p.selesai)) gagal('Periode untuk tanggal ini sudah dikunci.');
-    if (!f.masuk) gagal('Isi jam masuk.');
-    if (f.pulang && f.pulang <= f.masuk) gagal('Jam pulang harus setelah jam masuk.');
-    if ((f.alasan ?? '').trim().length < 5) gagal('Tulis alasan, minimal 5 huruf.');
     if (koreksi.some((c) => c.k === k && c.tanggal === f.tanggal && c.status === 'menunggu')) gagal('Koreksi untuk tanggal ini masih menunggu keputusan.');
-    koreksi.push({ id: ++nomor, jns: 'koreksi', k, ...f, alasan: f.alasan.trim(), status: 'menunggu', dibuat: HARI_INI });
+    koreksi.push({ id: ++nomor, jns: 'koreksi', k, ...f, status: 'menunggu', dibuat: HARI_INI });
   };
   const putuskan = (id, setuju, catatan) => {
     const oleh = sayaId, p = [...izin, ...koreksi, ...lembur].find((x) => String(x.id) === String(id));
@@ -248,12 +240,12 @@
     catat(`${nama} ${orang(p.k).nama}`, 'menunggu', p.status);
   };
   const cekTelat = (k) => terlambat(HARI_INI, jam, k);
-  const absenMasuk = (k, luar, alasan) => {
-    if (absensi.has(kunci(k, HARI_INI))) gagal('Anda sudah absen masuk hari ini.');
-    if (luar && (alasan ?? '').trim().length < 5) gagal('Tulis alasan absen di luar radius.');
-    simpanAbsen(k, HARI_INI, jam, null, luar ? { jarak: 640, tinjau: true, catatan: alasan.trim() } : { jarak: 18 });
+  const absen = ({ jenis, luar, alasan }) => {
+    const a = absensi.get(kunci(sayaId, HARI_INI));
+    if (jenis === 'masuk') { if (a) gagal('Anda sudah absen masuk hari ini.'); return simpanAbsen(sayaId, HARI_INI, jam, null, luar ? { jarak: 640, tinjau: true, catatan: alasan } : { jarak: 18 }); }
+    if (jam <= a.masuk) gagal('Jam pulang harus setelah jam masuk.');
+    a.pulang = jam; if (luar) Object.assign(a, { jarakPulang: 640, tinjau: true, catatan: [a.catatan, alasan].filter(Boolean).join(' · ') });
   };
-  const absenPulang = (k) => { const a = absensi.get(kunci(k, HARI_INI)); if (jam <= a.masuk) gagal('Jam pulang harus setelah jam masuk.'); a.pulang = jam; };
   const tandaiDitinjau = (k, t) => { absensi.get(kunci(k, t)).tinjau = false; catat(`Absen luar radius ${orang(k).nama}`, 'perlu ditinjau', 'diterima'); };
   const ubahPeran = (id, baru) => {
     const k = orang(id); if (k.peran === 'super_admin' && karyawan.filter((x) => x.peran === 'super_admin' && x.aktif).length === 1) gagal('Harus ada minimal satu Super Admin aktif.');
@@ -347,6 +339,6 @@
     departemen, jabatan, versiJadwal, simpanKaryawan, imporKaryawan, aktifkan, buatAkun, simpanProfil, gantiSandi, simpanDepartemen, simpanJabatan, simpanLokasi, simpanJadwal, tambahLibur, hapusLibur, simpanAturan, tambahPengumuman, kembalikanAset,
     HARI_INI, get jam() { return jam; }, set jam(v) { jam = v; }, tambah, hariKe, rentang, menit, periode, libur, lokasi, jenisIzin, aturan, atur, KOMPONEN,
     karyawan, orang, mutasi, saldo, dapatCuti, jadwal, hariKerja, izin, koreksi, lembur, absensi, kunci, kode, rekap, gaji, tunggu, tinjau, cekTelat,
-    cekIzin, ajukanIzin, ajukanKoreksi, putuskan, absenMasuk, absenPulang, tandaiDitinjau, ubahPeran, nonaktifkan, pengumuman, aset, log, notifikasi,
+    bacaNotifikasi: () => notifikasi.forEach((n) => { if (n.k === sayaId) n.dibaca = true; }), cekIzin, ajukanIzin, ajukanKoreksi, putuskan, absen, foto: async () => null, fotoWajib: true, gpsMaks: 150, tandaiDitinjau, ubahPeran, nonaktifkan, pengumuman, aset, log, notifikasi,
   };
 })();
