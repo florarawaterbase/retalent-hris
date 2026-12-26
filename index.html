@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data: https://*.supabase.co; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'self'"><!-- GitHub Pages tidak membaca _headers -->
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ReTalent HRIS AEMKA</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="aset/mark-aemka.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+<div class="pratinjau" hidden>
+  <span>Pratinjau desain. Semua nama dan angka hanya contoh.</span>
+  <label>Lihat sebagai
+    <select id="p-peran"><option value="1">Super Admin</option><option value="2">Admin (Human Growth)</option><option value="3">Karyawan</option></select></label>
+  <label>Jam
+    <select id="p-jam"><option value="08:12">08.12</option><option value="08:31">08.31</option><option value="16:05">16.05</option></select></label>
+</div>
+<div id="akar"></div>
+<dialog id="geser" aria-labelledby="geser-judul"></dialog>
+<div id="petunjuk" class="petunjuk" role="tooltip" hidden></div>
+<div id="kabar" class="kabar" role="status" hidden></div>
+<script src="konfigurasi.js"></script>
+<script src="muat.js"></script>
+</body>
+</html>
