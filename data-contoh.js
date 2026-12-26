@@ -208,8 +208,11 @@
   const ajukanIzin = (f) => { const c = cekIzin(sayaId, f); if (c.salah !== undefined) gagal(c.salah); buatIzin(sayaId, f.jenis, f.mulai, f.selesai, f.alasan, 'menunggu', f.setengah, HARI_INI); };
   const batalkanIzin = (id) => {
     const p = izin.find((x) => String(x.id) === String(id));
-    if (p.status === 'disetujui' && jenisIzin[p.jenis].saldo) catatCuti(p.k, HARI_INI, 'pembatalan', p.hari, 'Cuti dibatalkan', p);
-    p.status = 'dibatalkan'; catat(`${jenisIzin[p.jenis].nama} ${orang(p.k).nama}`, null, 'dibatalkan'); if (p.k !== sayaId) beriTahu(p.k, `${jenisIzin[p.jenis].nama} dibatalkan`, 'Human Growth membatalkan izin Anda.', 'izin');
+    const disetujui = p.status === 'disetujui', nama = jenisIzin[p.jenis].nama, tgl = [...new Set([p.mulai, p.selesai])].map((t) => t.split('-').reverse().join('-')).join(' sampai ');
+    if (disetujui && jenisIzin[p.jenis].saldo) catatCuti(p.k, HARI_INI, 'pembatalan', p.hari, 'Cuti dibatalkan', p);
+    p.status = 'dibatalkan'; catat(`${nama} ${orang(p.k).nama}`, null, 'dibatalkan');
+    if (p.k !== sayaId) beriTahu(p.k, `${nama} dibatalkan`, `Human Growth membatalkan izin Anda untuk ${tgl}.`, 'izin');
+    else if (disetujui) karyawan.filter((k) => k.aktif && k.peran !== 'karyawan' && k.id !== p.k).forEach((k) => beriTahu(k.id, `${nama} dibatalkan`, `${orang(p.k).nama} membatalkan izinnya untuk ${tgl}.`, 'cuti/dibatalkan'));
   };
   const ajukanLembur = (f) => { buatLembur(sayaId, f.tanggal, f.mulai, f.selesai, f.alasan, 'menunggu'); };
   const batalkanLembur = (id) => { lembur.find((x) => String(x.id) === String(id)).status = 'dibatalkan'; };

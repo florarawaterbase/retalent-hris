@@ -684,7 +684,8 @@ unduhCsv(`rekap-${p.nama.toLowerCase().replace(' ', '-')}.csv`, [kolom, ...isi])
     else if (t.name === 'luar') nilaiLokasi(); else if (t.form?.dataset.form === 'izin') hitungIzin(); else if (t.form?.dataset.form === 'lembur') hitungLembur();
   });
   document.addEventListener('input', (e) => { if (!('cari' in e.target.dataset)) return; S.cari = e.target.value; const p = e.target.selectionStart; gambar(); const c = $('[data-cari]'); c.focus(); c.setSelectionRange(p, p); });
-  addEventListener('hashchange', () => { S.rute = location.hash.slice(2); S.cari = ''; S.dep = ''; petunjuk.hidden = true; if (geser.open) tutup(); gambar(); scrollTo(0, 0); });
+  const bacaAlamat = () => { const [r, status] = location.hash.slice(2).split('/'); S.rute = r; if (status) { S.status = status; S.tab = 'pengajuan'; history.replaceState(null, '', '#/' + r); } }; // cuti/dibatalkan = halaman cuti dengan saringan itu
+  addEventListener('hashchange', () => { bacaAlamat(); S.cari = ''; S.dep = ''; petunjuk.hidden = true; if (geser.open) tutup(); gambar(); scrollTo(0, 0); });
   // Jam berjalan di halaman absen, dan data disegarkan saat aplikasi dibuka kembali
   const segarkan = async () => { if (document.hidden || !D.perluSegar || !D.sayaId || geser.open || sibuk || !['saya', 'riwayat', 'izin', 'ringkasan', 'kehadiran', 'cuti', 'pengumuman'].includes(S.rute) || !D.perluSegar()) return; try { await D.segar(); if (!geser.open) gambar(); } catch { /* sedang luring: tetap tampilkan yang ada */ } };
   document.addEventListener('visibilitychange', segarkan);
@@ -697,7 +698,7 @@ unduhCsv(`rekap-${p.nama.toLowerCase().replace(' ', '-')}.csv`, [kolom, ...isi])
   D.saatKeluar = () => { if (geser.open) tutup(); S.rute = 'masuk'; history.replaceState(null, '', '#/masuk'); gambar(); };
   const mulai = async () => {
     try { await D.mulai(); } catch (x) { if (/terhubung\. Periksa/.test(x.message)) return gerbang(`<div style="text-align:center"><p style="margin-bottom:16px">${esc(x.message)}</p><button class="tb" data-aksi="muat-ulang">Coba lagi</button></div>`); S.rute = 'masuk'; gambar(); $('.galat').textContent = x.message; return; }
-    S.per = kini()?.id; S.rute = D.sayaId ? location.hash.slice(2) : 'masuk'; if (S.rute === 'masuk' && D.sayaId && !D.contoh) S.rute = ''; gambar();
+    S.per = kini()?.id; if (D.sayaId) bacaAlamat(); else S.rute = 'masuk'; if (S.rute === 'masuk' && D.sayaId && !D.contoh) S.rute = ''; gambar();
   };
   A['muat-ulang'] = () => location.reload();
   mulai();
